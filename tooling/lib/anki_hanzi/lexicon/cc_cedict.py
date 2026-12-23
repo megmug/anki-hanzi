@@ -5,15 +5,24 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from anki_hanzi.lexicon.definitions import split_definition_text
 from anki_hanzi.lexicon.state import LexiconSource, LexiconState, LexiconWord, ParseSummary
 from anki_hanzi.pinyin import normalize_single_pinyin
 
 
-LINE_RE = re.compile(r"^\S+\s+(?P<simplified>\S+)\s+\[(?P<pinyin>.+?)\]\s+/(?P<definitions>.*)/$")
+LINE_RE = re.compile(r"^(?P<traditional>\S+)\s+(?P<simplified>\S+)\s+\[(?P<pinyin>.+?)\]\s+/(?P<definitions>.*)/$")
+VARIANT_NOTE_RE = re.compile(r"^(?:\w+ )?variant of ", re.IGNORECASE)
 MISSING_IDEOGRAPH_PLACEHOLDERS = frozenset({"□"})
+
+
+@dataclass(frozen=True)
+class SourceEntry:
+    traditional: str
+    definitions: list[str]
 
 
 def sha256_file(path: Path) -> str:
@@ -36,6 +45,17 @@ def has_missing_ideograph_placeholder(value: str) -> bool:
     return any(char in MISSING_IDEOGRAPH_PLACEHOLDERS for char in value or "")
 
 
+def entry_order_key(simplified: str, entry: SourceEntry) -> tuple[int, bool]:
+    """Put entries with more meanings first; on a tie, prefer the one whose Traditional form equals the Simplified."""
+    meanings = {
+        part
+        for definition in entry.definitions
+        if not VARIANT_NOTE_RE.match(definition)
+        for part in split_definition_text(definition)
+    }
+    return -len(meanings), entry.traditional != simplified
+
+
 def parse_cedict_text(
     text: str,
     *,
@@ -44,7 +64,7 @@ def parse_cedict_text(
     source_path: Path,
 ) -> LexiconState:
     comments: list[str] = []
-    words: dict[str, LexiconWord] = {}
+    entries_by_reading: dict[tuple[str, str], list[SourceEntry]] = {}
     parsed_entries = 0
     rejected_count = 0
     skipped_placeholder_count = 0
@@ -68,15 +88,20 @@ def parse_cedict_text(
             continue
 
         parsed_entries += 1
-        word = words.get(simplified)
-        if word is None:
-            word = LexiconWord(simplified=simplified)
-            words[simplified] = word
-
-        word.add_entry(
-            pinyin=parse_pinyin(match.group("pinyin")),
-            definitions=split_definitions(match.group("definitions")),
+        entries_by_reading.setdefault((simplified, parse_pinyin(match.group("pinyin"))), []).append(
+            SourceEntry(
+                traditional=match.group("traditional"),
+                definitions=split_definitions(match.group("definitions")),
+            )
         )
+
+    # Traditional variants share one Simplified reading. The source sorts them by
+    # Traditional code point, which says nothing about their importance.
+    words: dict[str, LexiconWord] = {}
+    for (simplified, pinyin), entries in entries_by_reading.items():
+        word = words.setdefault(simplified, LexiconWord(simplified=simplified))
+        for entry in sorted(entries, key=lambda entry: entry_order_key(simplified, entry)):
+            word.add_entry(pinyin=pinyin, definitions=entry.definitions)
 
     return LexiconState(
         source=LexiconSource(

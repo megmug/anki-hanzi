@@ -56,6 +56,9 @@ These modules are imported by build programs and are not direct entry points.
   The first reading also sets the tone colors of Write cards.
 - `lib/anki_hanzi/json_io.py`: stable JSON formatting and file output helpers.
 - `lib/anki_hanzi/lexicon/`: internal lexicon state and CC-CEDICT source parser.
+  The parser merges dictionary entries that share Simplified and Pinyin, starting with the entry that has the most meanings.
+  Notes such as "old variant of" do not count as meanings.
+  On a tie, the entry whose Traditional form equals the Simplified comes first, then dictionary order applies.
 - `lib/anki_hanzi/paths.py`: shared paths to committed project inputs.
 - `lib/anki_hanzi/rendering/meaning_html.py`: render hanzi-style Meaning HTML from structured word and form data.
 
