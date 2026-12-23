@@ -5,17 +5,28 @@
   src: url(_MaterialSymbolsOutlined.woff2) format("woff2");
 }
 
-.card {
+/* The Writer reads these colors in its script. On the first card, desktop Anki
+   adds the card class only after scripts ran, so they must not depend on it. */
+:root {
   --tone-1: #f44336;
   --tone-2: #ff9800;
   --tone-3: #4caf50;
   --tone-4: #2196f3;
   --tone-5: #607d8b;
-  --hanzi-grid: #fafafa;
-  --grid-line: #c3cad0;
-  --stroke: #333;
+  --stroke: #555;
   --outline: #ddd;
   --drawing: #333;
+}
+.nightMode,
+.night_mode {
+  --stroke: #fff;
+  --outline: #5b5b5b;
+  --drawing: #fff;
+}
+
+.card {
+  --hanzi-grid: #fafafa;
+  --grid-line: #c3cad0;
   --surface1: #f2f4f5;
   --surface2: #fff;
   --surface3: #f8f9fa;
@@ -41,9 +52,6 @@
 .nightMode.card {
   --hanzi-grid: #252729;
   --grid-line: #565f66;
-  --stroke: #f4f5f6;
-  --outline: #565b60;
-  --drawing: #fff;
   --surface1: #292d30;
   --surface2: #1e2022;
   --surface3: #25282b;
@@ -271,15 +279,6 @@
 .char-pin-1 {
   margin: 2px;
   line-height: 32px;
-}
-.stroke-color {
-  color: var(--stroke);
-}
-.outline-color {
-  color: var(--outline);
-}
-.drawing-color {
-  color: var(--drawing);
 }
 
 .card-tools {

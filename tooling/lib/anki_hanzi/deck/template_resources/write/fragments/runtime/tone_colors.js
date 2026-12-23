@@ -1,33 +1,15 @@
-  // change color
-  var stroke_color = "#555";
-  var outline_color = "#DDD";
-  var drawing_color = "#333";
-
-  if (document.body.classList.contains("night_mode")) {
-    stroke_color = "#ffffff";
-    outline_color = "#5B5B5B";
-    drawing_color = "#fff";
+  // Hanzi Writer needs plain color values, so read them from the stylesheet.
+  function cssColor(name) {
+    return getComputedStyle(document.querySelector(".hanzi-screen")).getPropertyValue(name).trim();
   }
 
-  function getToneColor(char) {
-    stroke_color = "#555";
-    if (document.body.classList.contains("night_mode")) {
-      stroke_color = "#ffffff";
-    }
-    switch (char) {
-      case "tone1":
-        return "#f44336";
-      case "tone2":
-        return "#ff9800";
-      case "tone3":
-        return "#4caf50";
-      case "tone4":
-        return "#2196f3";
-      case "tone0":
-        return stroke_color;
-      case "tone5":
-        return stroke_color;
-    }
+  var stroke_color = cssColor("--stroke");
+  var outline_color = cssColor("--outline");
+  var drawing_color = cssColor("--drawing");
+
+  function getToneColor(toneClass) {
+    if (toneClass === "tone0" || toneClass === "tone5") return cssColor("--stroke");
+    return cssColor("--" + toneClass.replace("tone", "tone-"));
   }
 
   function pinyinToneData(pinyinText, wrapperClass) {
