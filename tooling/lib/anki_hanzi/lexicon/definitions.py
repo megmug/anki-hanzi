@@ -8,7 +8,7 @@ from typing import Any, TypeAlias
 
 
 ERHUA_VARIANT_RE = re.compile(
-    r"^erhua variant of (?P<traditional>[^|\[\];,]+)"
+    r"^erhua (?:variant|form) of (?P<traditional>[^|\[\];,]+)"
     r"(?:\|(?P<simplified>[^\[\];,]+))?"
     r"\[(?P<pinyin>[A-Za-z0-9: ]+)\]$"
 )
@@ -55,7 +55,8 @@ def parse_definition(value: str) -> DefinitionItem:
         text=text,
         target_traditional=traditional,
         target_simplified=simplified,
-        target_pinyin=match.group("pinyin").strip(),
+        # CC-CEDICT occasionally writes "nu : 3" instead of "nu:3" in references.
+        target_pinyin=re.sub(r"\s*:\s*", ":", match.group("pinyin")).strip(),
     )
 
 
