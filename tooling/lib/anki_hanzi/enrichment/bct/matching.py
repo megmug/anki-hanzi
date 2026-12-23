@@ -106,9 +106,7 @@ def resolve_plain_target(
             "source_notation": source_notation,
             "resolution": "unique_lowercase_form",
             "selected_pinyin": lowercase_form.pinyin_reading_string,
-            "ignored_pinyin": [
-                form.pinyin_reading_string for form in forms if form is not lowercase_form
-            ],
+            "ignored_pinyin": [form.pinyin_reading_string for form in forms if form is not lowercase_form],
         },
     )
 
@@ -184,19 +182,13 @@ def resolve_pinyin_target(
 
     forms = word.forms_in_order()
     if request.pinyin_hint is not None:
-        matches = [
-            form for form in forms if form_has_exact_pinyin_hint(form, request.pinyin_hint)
-        ]
+        matches = [form for form in forms if form_has_exact_pinyin_hint(form, request.pinyin_hint)]
         resolution = "exact_pinyin_hint"
     elif request.pinyin_base_hint is not None:
-        matches = [
-            form for form in forms if form_has_base_pinyin_hint(form, request.pinyin_base_hint)
-        ]
+        matches = [form for form in forms if form_has_base_pinyin_hint(form, request.pinyin_base_hint)]
         resolution = "base_pinyin_hint"
     elif request.tone_hint is not None:
-        matches = [
-            form for form in forms if form_has_single_syllable_tone_hint(form, request.tone_hint)
-        ]
+        matches = [form for form in forms if form_has_single_syllable_tone_hint(form, request.tone_hint)]
         resolution = "single_syllable_tone_hint"
     else:
         return None
@@ -423,9 +415,7 @@ def match_exact_word_unique_lowercase_form(
     if lowercase_form is None:
         return None
 
-    ignored_pinyin = [
-        form.pinyin_reading_string for form in forms if form is not lowercase_form
-    ]
+    ignored_pinyin = [form.pinyin_reading_string for form in forms if form is not lowercase_form]
     return BctBucketMatch(
         source=source,
         method="exact_word_unique_lowercase_form",
@@ -452,9 +442,7 @@ def source_unique_dictionary_word_candidate(source_word: str) -> str | None:
         return None
 
     if any(
-        request.pinyin_hint is not None
-        or request.pinyin_base_hint is not None
-        or request.tone_hint is not None
+        request.pinyin_hint is not None or request.pinyin_base_hint is not None or request.tone_hint is not None
         for request in requests
     ):
         return None
@@ -557,19 +545,14 @@ def diagnose_unresolved_term(
         source=source,
         reason="ambiguous_dictionary_forms",
         report={
-            "dictionary_pinyin": [
-                form.pinyin_reading_string for form in word.forms_in_order()
-            ],
+            "dictionary_pinyin": [form.pinyin_reading_string for form in word.forms_in_order()],
         },
     )
 
 
 EXACT_WORD_SINGLE_FORM_RULE = BctMatchingRuleDefinition(
     name="exact_word_single_form",
-    description=(
-        "Plain Hanzi BCT term whose exact simplified dictionary word has exactly "
-        "one form."
-    ),
+    description=("Plain Hanzi BCT term whose exact simplified dictionary word has exactly one form."),
     match=match_exact_word_single_form,
 )
 

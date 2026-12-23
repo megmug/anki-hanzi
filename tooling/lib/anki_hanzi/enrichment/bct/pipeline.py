@@ -158,8 +158,7 @@ def apply_bct_enrichment_to_state(state: LexiconState, bct_data_dir: Path) -> En
     # Different source terms can resolve to the same target. Count tagged
     # targets in the resulting state, not how often a tag was applied.
     tagged_words_by_level = {
-        level: sum(f"bct:{level}" in word.tags for word in state.words.values())
-        for level in BCT_LEVELS
+        level: sum(f"bct:{level}" in word.tags for word in state.words.values()) for level in BCT_LEVELS
     }
     tagged_forms_by_level = {
         level: sum(f"bct:{level}" in form.tags for word in state.words.values() for form in word.forms.values())

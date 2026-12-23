@@ -156,7 +156,9 @@ def plan_route(
     target_is_unknown_future = target_build not in known_index
     target_index = len(known_builds) if target_is_unknown_future else known_index[target_build]
     if source_index is not None and target_index < source_index:
-        problems.append(f"Target build {target_build} is older than source build {source_build}; downgrades are not supported.")
+        problems.append(
+            f"Target build {target_build} is older than source build {source_build}; downgrades are not supported."
+        )
     for from_index, to_index, transition in transition_ranges:
         if source_index is not None and from_index < source_index < to_index <= target_index:
             problems.append(
@@ -236,10 +238,7 @@ def plan_route(
         for index, build_id in breakpoints_by_index.items()
         if not any(start < index < end for start, end, _ in active_transitions)
     )
-    special_by_edge = {
-        (transition.from_build, transition.to_build): transition
-        for transition in special_transitions
-    }
+    special_by_edge = {(transition.from_build, transition.to_build): transition for transition in special_transitions}
     steps: list[PlannedMigrationStep] = []
 
     for (from_index, from_build), (to_index, to_build) in zip(breakpoints, breakpoints[1:]):

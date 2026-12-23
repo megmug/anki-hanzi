@@ -40,10 +40,7 @@ def group_bct_source_terms(entries: list[BctSourceEntry]) -> list[BctSourceTerm]
     entries_by_word: dict[str, list[BctSourceEntry]] = defaultdict(list)
     for entry in entries:
         entries_by_word[entry.word].append(entry)
-    return [
-        BctSourceTerm(word=word, entries=tuple(records))
-        for word, records in sorted(entries_by_word.items())
-    ]
+    return [BctSourceTerm(word=word, entries=tuple(records)) for word, records in sorted(entries_by_word.items())]
 
 
 def duplicate_source_terms(source_terms: list[BctSourceTerm]) -> dict[str, list[dict[str, object]]]:

@@ -618,9 +618,7 @@ def match_plan_mismatches(expected_plan, actual_plan):
         expected_target = expected.get(source_key, {}).get("target_key")
         actual_target = actual.get(source_key, {}).get("target_key")
         if expected_target != actual_target:
-            mismatches.append(
-                {"key": source_key, "expected_target": expected_target, "actual_target": actual_target}
-            )
+            mismatches.append({"key": source_key, "expected_target": expected_target, "actual_target": actual_target})
     return mismatches
 
 
@@ -908,10 +906,7 @@ def insert_revlog_rows(source_rows, target_card_id):
 
 
 def revlog_state_mismatch(source_rows, target_card_id):
-    expected = [
-        {**row, "cid": target_card_id, "usn": -1}
-        for row in sorted(source_rows, key=lambda row: row["id"])
-    ]
+    expected = [{**row, "cid": target_card_id, "usn": -1} for row in sorted(source_rows, key=lambda row: row["id"])]
     actual = revlog_rows_for_card(target_card_id)
     if expected == actual:
         return None
@@ -1055,7 +1050,8 @@ def validate_preflight(
             total_cards_for_notetype = int(
                 mw.col.db.scalar(
                     "select count(*) from cards join notes on cards.nid = notes.id where notes.mid = ?", mid
-                ) or 0
+                )
+                or 0
             )
             if total_cards_for_notetype != source_card_counts_by_notetype[mid]:
                 problems.append(
@@ -1394,9 +1390,7 @@ class CurrentDefaultMigration(MigrationStepHandler):
 
             source_records = source_info["records"]
             source_card_ids = [record["card"]["id"] for record in source_records]
-            source_orphan_condition = (
-                f"cid in {ids2str_local(source_card_ids)} and cid not in (select id from cards)"
-            )
+            source_orphan_condition = f"cid in {ids2str_local(source_card_ids)} and cid not in (select id from cards)"
             self._append_build_id_integrity_problems(
                 preflight,
                 source_records=source_records,
@@ -1449,7 +1443,9 @@ class CurrentDefaultMigration(MigrationStepHandler):
             if target_info["unknown_kind"]:
                 raise Exception(f"Unknown target kind after import: {len(target_info['unknown_kind'])}")
 
-            imported_inventory_mismatches = target_inventory_mismatches(preflight["target_preview_by_key"], target_by_key)
+            imported_inventory_mismatches = target_inventory_mismatches(
+                preflight["target_preview_by_key"], target_by_key
+            )
             if imported_inventory_mismatches:
                 raise Exception(
                     "Imported target inventory differs from preflight. Restore the collection backup:\n"
@@ -1611,7 +1607,9 @@ class CurrentDefaultMigration(MigrationStepHandler):
 
             verify_problems = []
             if final_inventory_mismatches:
-                verify_problems.append(f"Final target inventory differs from preflight: {len(final_inventory_mismatches)}")
+                verify_problems.append(
+                    f"Final target inventory differs from preflight: {len(final_inventory_mismatches)}"
+                )
             if final_match_mismatches:
                 verify_problems.append(f"Final matches differ from preflight: {len(final_match_mismatches)}")
             if final_duplicates:

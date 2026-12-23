@@ -15,6 +15,5 @@ def create_models(config: DeckConfig | None = None, hw_data_bundle: Path | None 
         config = DeckConfig()
     generator = HanziTemplateGenerator()
     return {
-        card_type: spec.to_genanki_model()
-        for card_type, spec in generator.model_specs(config, hw_data_bundle).items()
+        card_type: spec.to_genanki_model() for card_type, spec in generator.model_specs(config, hw_data_bundle).items()
     }

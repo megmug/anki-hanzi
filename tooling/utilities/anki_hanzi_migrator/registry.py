@@ -26,6 +26,7 @@ DEFAULT_STRATEGIES = (
     ),
 )
 
+
 def read_build_info() -> dict:
     if not BUILD_INFO_PATH.exists():
         return {}
