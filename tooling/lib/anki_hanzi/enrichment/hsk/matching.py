@@ -51,14 +51,6 @@ MANUAL_PINYIN_OVERRIDES = {
         "pinyin": "biao1zhi5",
         "reason": "known xiehanzi TSV pinyin defect",
     },
-    ("疼爱", "7-9"): {
-        "pinyin": "teng2ai4",
-        "reason": "known xiehanzi TSV pinyin defect",
-    },
-    ("脚踏实地", "7-9"): {
-        "pinyin": "jiao3ta4shi2di4",
-        "reason": "known xiehanzi TSV pinyin defect",
-    },
     ("蹊跷", "7-9"): {
         "pinyin": "qi1qiao1",
         "reason": "known xiehanzi TSV pinyin defect",
