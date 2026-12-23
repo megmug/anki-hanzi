@@ -9,6 +9,7 @@ __pycache__/
 # Misc
 .DS_Store
 /TODO.md
+/UPSTREAM_REVIEW.md
 /result
 .env.local
 .env.development.local
