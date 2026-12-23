@@ -55,6 +55,10 @@ These modules are imported by build programs and are not direct entry points.
 - `lib/anki_hanzi/enrichment/`: HSK/xiehanzi, frequency, YCT, BCT, and erhua enrichment stages.
   HSK and BCT matching use explicit ordered buckets and consumption rules; their terminal unresolved buckets must be
   empty for the build to succeed.
+- `lib/anki_hanzi/enrichment/form_order.py`: final order of each word's readings.
+  Readings are grouped by HSK, YCT, then BCT level, followed by readings without a course tag and finally proper names (capitalized Pinyin) without one.
+  Each group is alphabetical.
+  The first reading also sets the tone colors of Write cards.
 - `lib/anki_hanzi/json_io.py`: stable JSON formatting and file output helpers.
 - `lib/anki_hanzi/lexicon/`: internal lexicon state and CC-CEDICT source parser.
 - `lib/anki_hanzi/paths.py`: shared paths to committed project inputs.

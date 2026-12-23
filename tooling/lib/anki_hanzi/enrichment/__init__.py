@@ -11,6 +11,7 @@ from anki_hanzi.enrichment.bct import (
     apply_bct_enrichment_to_state,
 )
 from anki_hanzi.enrichment.erhua import apply_erhua_definition_enrichment_to_state
+from anki_hanzi.enrichment.form_order import sort_forms_by_relevance
 from anki_hanzi.enrichment.frequency import (
     TOP_FREQUENCY_THRESHOLDS,
     apply_frequency_enrichment_to_state,
@@ -81,6 +82,8 @@ def enrich_state(
     yct_result = apply_yct_enrichment_to_state(master_state, yct_data_dir)
     bct_result = apply_bct_enrichment_to_state(master_state, bct_data_dir)
     erhua_result = apply_erhua_definition_enrichment_to_state(master_state)
+    # Needs the tags of every stage above.
+    sort_forms_by_relevance(master_state)
 
     stage_results = (
         hsk_result.stage,
