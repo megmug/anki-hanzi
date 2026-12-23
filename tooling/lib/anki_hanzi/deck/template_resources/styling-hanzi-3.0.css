@@ -12,6 +12,7 @@
   --tone-4: #2196f3;
   --tone-5: #607d8b;
   --hanzi-grid: #fafafa;
+  --grid-line: #c3cad0;
   --stroke: #333;
   --outline: #ddd;
   --drawing: #333;
@@ -39,6 +40,7 @@
 .nightMode .card,
 .nightMode.card {
   --hanzi-grid: #252729;
+  --grid-line: #565f66;
   --stroke: #f4f5f6;
   --outline: #565b60;
   --drawing: #fff;
@@ -367,6 +369,9 @@
   background: var(--hanzi-grid);
   border: 1px solid var(--surface4);
   border-radius: 4px;
+}
+.show-grid line {
+  stroke: var(--grid-line);
 }
 #ch_load_status {
   position: absolute;
