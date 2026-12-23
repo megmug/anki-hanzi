@@ -53,9 +53,10 @@ Then build the APKG from the repository root:
 nix build --impure
 ```
 
-The Nixpkgs revision is pinned in `flake.lock`. The HSK submodule is included automatically by the flake.
-`--impure` lets the build read the checkout's local Git metadata so the migrator retains its complete
-first-parent BuildID history. It does not update dependencies or contact Git remotes.
+The Nixpkgs revision is pinned in `flake.lock`.
+The HSK submodule is included automatically by the flake.
+`--impure` lets the build read the checkout's local Git metadata so the migrator retains its complete first-parent BuildID history.
+It does not update dependencies or contact Git remotes.
 Use a full Git checkout, not a shallow clone or source archive, and add new source files to Git before building.
 
 `nix build` creates the default `result` symlink.
@@ -116,8 +117,8 @@ The migrator add-on:
 ## Safety
 
 Before importing or migrating Anki decks, make a full Anki backup.
-The database preservation check covers cards, notes, review history, deck records, note types, fields, templates,
-and presets. It excludes collection-wide bookkeeping (such as sync metadata and tag caches) and media files.
+The database preservation check covers cards, notes, review history, deck records, note types, fields, templates, and presets.
+It excludes collection-wide bookkeeping (such as sync metadata and tag caches) and media files.
 Any mismatch or verification error stops the migration route; this detects damage but does not automatically roll it back.
 Restore the collection backup if a migration step fails.
 There is currently no generally usable migration path from upstream xiehanzi decks.

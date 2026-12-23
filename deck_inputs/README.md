@@ -109,7 +109,8 @@ Meaning and Pinyin group display settings under `front` and `back`.
 All Writer settings live directly under `card_settings.Write`, without side-specific or scoring subsections.
 Only settings listed below are accepted.
 Use JSON booleans (`true`/`false`) and numbers, not quoted strings such as `"on"` or `"400"`.
-All settings are optional; omitted values keep their defaults. The checked-in Writer settings explicitly show the current defaults for experimentation.
+All settings are optional; omitted values keep their defaults.
+The checked-in Writer settings explicitly show the current defaults for experimentation.
 Settings for card types not included in `card_types` do not generate additional cards.
 
 Meaning front settings:
@@ -135,15 +136,29 @@ Write settings:
 - `show_outline`: boolean, default `false`
 - `stroke_tone_color`: boolean, default `true`
 - `grid_size`: integer from `100` to `1000`, default `400`
-- `stroke_width`: integer from `2` to `100`, default `64`. Visual pen width, not stroke-acceptance tolerance.
-- `hint_after_misses`: integer from `0` to `10`, default `0`. `0` disables automatic hints; otherwise hints start after this many mistakes on the current stroke.
-- `stroke_leniency`: number from `0.1` to `2.0`, default `0.8`. Lower is stricter, higher is more forgiving. This scales Hanzi Writer's stroke-matching tolerances, not the score penalty. Try small changes around `0.8` or `1.0` first.
-- `accept_backwards_strokes`: boolean, default `false`. When `true`, an otherwise matching stroke may be drawn in the reverse direction. Stroke order is still required.
-- `hint_animation_speed`: number from `0.1` to `5.0`, default `0.5`. Smaller values show the hint more slowly. This changes timing only, not the hint penalty.
-- `mistake_penalty_stroke_ratio`: number from `0` to `5`, default `1.0`. Deduction per rejected stroke, as a multiple of one stroke's score value.
-- `hint_penalty_stroke_ratio`: number from `0` to `5`, default `2.0`. Deduction per hinted stroke, as a multiple of one stroke's score value.
-- `hard_min_score`: integer from `0` to `99`, default `65`. Minimum score for the `Hard` suggestion.
-- `good_min_score`: integer from `1` to `100`, default `80`. Minimum score for the `Good` suggestion. Must be greater than `hard_min_score`.
+- `stroke_width`: integer from `2` to `100`, default `64`.
+  Visual pen width, not stroke-acceptance tolerance.
+- `hint_after_misses`: integer from `0` to `10`, default `0`.
+  `0` disables automatic hints; otherwise hints start after this many mistakes on the current stroke.
+- `stroke_leniency`: number from `0.1` to `2.0`, default `0.8`.
+  Lower is stricter, higher is more forgiving.
+  This scales Hanzi Writer's stroke-matching tolerances, not the score penalty.
+  Try small changes around `0.8` or `1.0` first.
+- `accept_backwards_strokes`: boolean, default `false`.
+  When `true`, an otherwise matching stroke may be drawn in the reverse direction.
+  Stroke order is still required.
+- `hint_animation_speed`: number from `0.1` to `5.0`, default `0.5`.
+  Smaller values show the hint more slowly.
+  This changes timing only, not the hint penalty.
+- `mistake_penalty_stroke_ratio`: number from `0` to `5`, default `1.0`.
+  Deduction per rejected stroke, as a multiple of one stroke's score value.
+- `hint_penalty_stroke_ratio`: number from `0` to `5`, default `2.0`.
+  Deduction per hinted stroke, as a multiple of one stroke's score value.
+- `hard_min_score`: integer from `0` to `99`, default `65`.
+  Minimum score for the `Hard` suggestion.
+- `good_min_score`: integer from `1` to `100`, default `80`.
+  Minimum score for the `Good` suggestion.
+  Must be greater than `hard_min_score`.
 
 Practice options map to the pinned [Hanzi Writer API](https://hanziwriter.org/docs.html#api).
 Automatic acceptance after repeated mistakes remains disabled: a stroke must still match.
@@ -170,7 +185,8 @@ Setting a penalty to `0` removes that deduction, but the mistake or hint is stil
 `Easy` remains reserved for a score of `100` with every stroke completed and no mistakes or assists.
 Otherwise the suggestion is `Good`, then `Hard`, then `Again`, according to the two thresholds.
 These are suggestions only; the settings do not press Anki's answer buttons or change its scheduling.
-Changing them updates the Write template, not note contents or note IDs. Rebuild and migrate the APKG to apply them.
+Changing them updates the Write template, not note contents or note IDs.
+Rebuild and migrate the APKG to apply them.
 
 Example `card_settings` override:
 

@@ -88,12 +88,9 @@ def render_readme(manifest: dict[str, Any]) -> str:
 
     return f"""# CC-CEDICT Snapshot
 
-This directory contains the pinned CC-CEDICT source snapshot used by the local
-deck build.
+This directory contains the pinned CC-CEDICT source snapshot used by the local deck build.
 
-The upstream MDBG export URL is mutable, so the build vendors the exact
-CC-CEDICT text file needed for reproducible APKG generation instead of
-downloading the latest file during `nix build`.
+The upstream MDBG export URL is mutable, so the build vendors the exact CC-CEDICT text file needed for reproducible APKG generation instead of downloading the latest file during `nix build`.
 
 To update the snapshot from the latest upstream export, run:
 
@@ -101,10 +98,8 @@ To update the snapshot from the latest upstream export, run:
 nix develop --command python tooling/utilities/update_cc_cedict_snapshot.py
 ```
 
-The update command downloads the current archive from the URL below, validates
-it, extracts `{manifest["source_filename"]}`, and rewrites this directory. Then rebuild
-and commit the changed snapshot, manifest, and reports if the new data is
-intentional.
+The update command downloads the current archive from the URL below, validates it, extracts `{manifest["source_filename"]}`, and rewrites this directory.
+Then rebuild and commit the changed snapshot, manifest, and reports if the new data is intentional.
 
 - Source URL: `{manifest["source_url"]}`
 - Snapshot date from file header: `{release_date}`
