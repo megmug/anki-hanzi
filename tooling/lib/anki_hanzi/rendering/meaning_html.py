@@ -13,11 +13,16 @@ from colorize_pinyin import colorized_HTML_string_from_string
 
 TONE_CLASSES = ["tone0", "tone1", "tone2", "tone3", "tone4"]
 
-# CC-CEDICT notes measure words as "CL:條|条[tiao2],根[gen1]", either as a definition of their own right after the
-# meanings they belong to, or in parentheses behind a single meaning.
+# CC-CEDICT refers to other words as 書經|书经[Shu1 jing1], 年[nian2], or 衛生|卫生, and to a reading alone as [xue4].
+REFERENCE_WORD = r"[^\s()\[\]|,;\"“”]+"
+REFERENCE_RE = re.compile(
+    rf"(?:{REFERENCE_WORD}\|)?(?P<simplified>{REFERENCE_WORD})?\[(?P<pinyin>[A-Za-z: ]+[1-5][A-Za-z1-5:, -]*)\]"
+    rf"|{REFERENCE_WORD}\|(?P<simplified_without_pinyin>{REFERENCE_WORD})"
+)
+# Measure words are listed as "CL:條|条[tiao2],根[gen1]", either as a definition of their own right after the meanings
+# they belong to, or in parentheses behind a single meaning.
 MEASURE_WORD_PREFIX = "CL:"
 INLINE_MEASURE_WORDS_RE = re.compile(r"\(CL:([^()]+)\)")
-MEASURE_WORD_RE = re.compile(r"(?:[^\s,|\[\]]+\|)?(?P<simplified>[^\s,|\[\]]+)\[(?P<pinyin>[^\[\]]+)\]")
 
 
 def tone_class_from_numbered_syllable(value: str) -> str:
@@ -40,31 +45,49 @@ def pinyin_html(value: str, wrapper_class: str = "pinYinWrapper") -> str:
 def colored_characters(value: str, pinyin: str) -> str:
     characters = list(value or "")
     syllables = pinyin_syllables(pinyin)
-    if len(characters) == len(syllables):
+    if sum(character.isalnum() for character in characters) == len(syllables):
+        remaining_syllables = iter(syllables)
         return "".join(
-            f'<span class="{tone_class_from_numbered_syllable(syllable)}">{character}</span>'
-            for character, syllable in zip(characters, syllables)
+            f'<span class="{tone_class_from_numbered_syllable(next(remaining_syllables))}">{character}</span>'
+            if character.isalnum()
+            else character
+            for character in characters
         )
 
     fallback_class = tone_class_from_numbered_syllable(syllables[0]) if syllables else "tone0"
     return "".join(f'<span class="{fallback_class}">{character}</span>' for character in characters)
 
 
+def reference_pinyin(value: str) -> str:
+    """Normalize spellings such as "nu : 3", "ta1 , shei2", and "qi3lai5"."""
+    value = re.sub(r"\s*:\s*", ":", value)
+    value = re.sub(r"\s+,", ",", value)
+    return re.sub(r"(?<=[1-5])(?=[A-Za-z])", " ", value)
+
+
+def render_reference(match: re.Match[str]) -> str:
+    if match["pinyin"] is None:
+        return match["simplified_without_pinyin"]
+
+    pinyin = reference_pinyin(match["pinyin"])
+    # The card scripts hide .pinYinWrapper, so Pinyin inside definitions uses a class of its own.
+    reading = pinyin_html(pinyin, "definition-pinyin")
+    if match["simplified"] is None:
+        return reading
+    return f"{colored_characters(match['simplified'], pinyin)} {reading}"
+
+
 def render_measure_words(value: str, label: str) -> str:
-    # The card scripts hide .pinYinWrapper, so measure words use a class of their own.
-    words = [
-        f"{colored_characters(match['simplified'], match['pinyin'])} "
-        f"{pinyin_html(match['pinyin'], 'measure-word-pinyin')}"
-        for match in MEASURE_WORD_RE.finditer(value)
-    ]
+    words = [render_reference(match) for match in REFERENCE_RE.finditer(value)]
     return f"{label}{'s' if len(words) > 1 else ''}: {', '.join(words)}"
 
 
 def render_definition_text(text: str) -> str:
-    return INLINE_MEASURE_WORDS_RE.sub(
+    rendered = INLINE_MEASURE_WORDS_RE.sub(
         lambda match: f'<span class="measure-word">({render_measure_words(match[1], "measure word")})</span>',
         html.escape(text, quote=False),
     )
+    return REFERENCE_RE.sub(render_reference, rendered)
 
 
 def render_definition_list_item(text: str) -> str:
@@ -76,7 +99,7 @@ def render_definition_list_item(text: str) -> str:
 
 def render_erhua_list_item(item: ErhuaVariantDefinition) -> str:
     output = [
-        f"<li>{html.escape(item.text, quote=False)}",
+        f"<li>{render_definition_text(item.text)}",
         ' <ul class="derived-definitions derived-definitions--erhua">',
     ]
     for child in item.resolved_definitions:
