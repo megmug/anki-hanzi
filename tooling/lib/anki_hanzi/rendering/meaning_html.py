@@ -19,6 +19,11 @@ REFERENCE_RE = re.compile(
     rf"(?:{REFERENCE_WORD}\|)?(?P<simplified>{REFERENCE_WORD})?\[(?P<pinyin>[A-Za-z: ]+[1-5][A-Za-z1-5:, -]*)\]"
     rf"|{REFERENCE_WORD}\|(?P<simplified_without_pinyin>{REFERENCE_WORD})"
 )
+# Entries for other Traditional spellings point to the main one, which is often the same Simplified word.
+SPELLING_NOTE_RE = re.compile(
+    rf"\(?(?:\w+ )?(?:variant of|also written) (?:{REFERENCE_WORD}\|)?(?P<simplified>{REFERENCE_WORD})"
+    r"(?: ?\[(?P<pinyin>[^\[\]]+)\])?\)?"
+)
 # Measure words are listed as "CL:條|条[tiao2],根[gen1]", either as a definition of their own right after the meanings
 # they belong to, or in parentheses behind a single meaning.
 MEASURE_WORD_PREFIX = "CL:"
@@ -109,7 +114,16 @@ def render_erhua_list_item(item: ErhuaVariantDefinition) -> str:
     return "".join(output)
 
 
-def render_definition_list_items(form: LexiconForm) -> list[str]:
+def refers_to_itself(text: str, simplified: str, form: LexiconForm) -> bool:
+    match = SPELLING_NOTE_RE.fullmatch(text)
+    if match is None or match["simplified"] != simplified:
+        return False
+    if match["pinyin"] is None:
+        return True
+    return reference_pinyin(match["pinyin"]).casefold() in {reading.casefold() for reading in form.pinyin_readings}
+
+
+def render_definition_list_items(simplified: str, form: LexiconForm) -> list[str]:
     rendered: list[str] = []
     seen: set[str] = set()
     for item in form.definition_items:
@@ -119,7 +133,7 @@ def render_definition_list_items(form: LexiconForm) -> list[str]:
             continue
 
         for part in split_definition_text(item.text):
-            if part in seen:
+            if part in seen or refers_to_itself(part, simplified, form):
                 continue
             seen.add(part)
             rendered.append(render_definition_list_item(part))
@@ -144,7 +158,7 @@ def render_meaning_form(word: LexiconWord, form: LexiconForm) -> str:
             " <ul>",
         ]
     )
-    for list_item in render_definition_list_items(form):
+    for list_item in render_definition_list_items(simplified, form):
         output.append(f"  {list_item}")
     output.append(" </ul>  ")
     return "".join(output)
