@@ -76,6 +76,7 @@ The development shell does not need `--impure`; only the deck build reads local 
 - `deck_inputs/`: committed source inputs for the deck build, including the deck config, pinned CC-CEDICT snapshot, and HSK/xiehanzi word-list submodule.
 - `tooling/`: Python build, utility, shared helper, and card-template code.
 - `docs/`: images for this README.
+- `licenses/`: full texts of third-party licenses that must accompany the deck.
 - `.github/workflows/`: CI build workflow that runs the Nix build, uploads artifacts, and generates releases.
 - `result/`: where the build artifacts land.
 
@@ -150,8 +151,8 @@ See `deck_inputs/cc-cedict/README.md` for snapshot details.
 
 ## License
 
-This fork preserves the upstream license files and third-party license notices.
-See `License.md` and the license files in the vendored input directories.
+The source code is licensed under the [MIT License](LICENSE).
+The dictionary data, word lists, stroke data, font, and icons keep their own licenses, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## AI-Generated Code Notice
 
