@@ -94,10 +94,10 @@ Then run `nix build --impure`, review the changed data and generated APKG, and c
 
 ## Publishing a Release
 
-GitHub builds every push, but only publishes a release from `main`, and only if the message of the latest pushed commit starts with `Release:`.
+GitHub builds every push, and publishes a release for each commit on `main` whose message starts with `Release:`.
 The rest of the first line becomes the heading of the release description, and the text below it the changelog, followed by the BuildID and commit.
 The changelog should summarize all changes since the previous release commit.
-The release commit can be empty:
+A release commit can be empty:
 
 ```bash
 git commit --allow-empty
@@ -111,7 +111,9 @@ Release: Readable measure words
 ```
 
 Write each list item on a single line, because GitHub keeps line breaks.
-Releases are named after their build time and commit hash instead of a version number.
+Releases are named after the date and hash of their commit instead of a version number.
+A failed release is retried with the next push to `main`, or by starting the workflow manually.
+A commit counts as published once its tag exists, so keep the tag when deleting a release.
 
 ## Migrating from a Previous Version
 

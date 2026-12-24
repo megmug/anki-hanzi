@@ -9,20 +9,70 @@ permissions:
   contents: write
 
 concurrency:
-  # On main, every push gets its own group, so a later push cannot cancel a release.
-  group: build-apkg-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
-  cancel-in-progress: true
+  group: build-apkg-${{ github.ref }}
+  # Never interrupt a release. A run that is skipped in the queue is covered by the next one.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  build-apkg:
-    name: Build APKG with Nix
+  # Commits on main whose message starts with "Release:" are published.
+  # Each run picks up all of them that have no release yet, oldest first, so
+  # they need not be the latest commit and failed releases are retried.
+  plan:
+    name: Find commits to build
     runs-on: ubuntu-latest
-    timeout-minutes: 600
+    outputs:
+      commits: ${{ steps.plan.outputs.commits }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
+          fetch-depth: 0
+
+      - name: List unpublished release commits and the pushed commit
+        id: plan
+        run: |
+          release_name() {
+            echo "anki-hanzi-$(TZ=UTC git log -1 --date=format-local:%Y%m%d-%H%M%S --format=%cd "$1")-${1::7}"
+          }
+          entry() {
+            jq -cn --arg sha "$1" --arg name "$(release_name "$1")" --argjson publish "$2" '$ARGS.named'
+          }
+
+          COMMITS="$(
+            {
+              if [ "$GITHUB_REF" = refs/heads/main ]; then
+                git log --first-parent --reverse --format='%H %s' "$GITHUB_SHA" \
+                  | sed -nE 's/^([0-9a-f]+) Release:.*/\1/p' \
+                  | while read -r sha; do
+                      git rev-parse --quiet --verify "refs/tags/$(release_name "$sha")" >/dev/null || entry "$sha" true
+                    done
+              fi
+              entry "$GITHUB_SHA" false
+            } | jq -cs 'if any(.[:-1][]; .sha == $head) then .[:-1] else . end' --arg head "$GITHUB_SHA"
+          )"
+          echo "$COMMITS" | jq .
+          echo "commits=$COMMITS" >> "$GITHUB_OUTPUT"
+
+  build-apkg:
+    name: Build ${{ matrix.commit.name }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 600
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        commit: ${{ fromJSON(needs.plan.outputs.commits) }}
+    env:
+      COMMIT_SHA: ${{ matrix.commit.sha }}
+      RELEASE_NAME: ${{ matrix.commit.name }}
+
+    steps:
+      - name: Checkout commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.commit.sha }}
           fetch-depth: 0
           submodules: recursive
 
@@ -35,63 +85,38 @@ jobs:
       - name: Build APKG package
         run: nix build --impure --out-link result --print-build-logs
 
-      - name: Define release metadata
-        id: release_meta
-        run: |
-          SHORT_SHA="${GITHUB_SHA::7}"
-          BUILD_STAMP="$(date -u +%Y%m%d-%H%M%S)"
-          RELEASE_NAME="anki-hanzi-${BUILD_STAMP}-${SHORT_SHA}"
-          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
-          echo "release_name=${RELEASE_NAME}" >> "$GITHUB_OUTPUT"
-
       - name: Collect build artifacts
-        env:
-          SHORT_SHA: ${{ steps.release_meta.outputs.short_sha }}
         run: |
           mkdir -p ci-artifacts
-          cp -L result/anki-hanzi-${SHORT_SHA}.apkg ci-artifacts/
-          cp -L result/anki-hanzi-migrator-${SHORT_SHA}.ankiaddon ci-artifacts/
+          cp -L "result/anki-hanzi-${COMMIT_SHA::7}.apkg" ci-artifacts/
+          cp -L "result/anki-hanzi-migrator-${COMMIT_SHA::7}.ankiaddon" ci-artifacts/
 
       - name: Upload APKG artifacts
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ steps.release_meta.outputs.release_name }}
+          name: ${{ matrix.commit.name }}
           path: ci-artifacts/
           if-no-files-found: error
           retention-days: 14
 
-      # Only commits on main whose message starts with "Release:" are published.
-      # Their message is the changelog since the previous release.
-      - name: Create or update release
-        if: >-
-          github.ref == 'refs/heads/main' &&
-          (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release:'))
+      # The message of a release commit is the changelog since the previous release.
+      - name: Publish release
+        if: matrix.commit.publish
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_NAME: ${{ steps.release_meta.outputs.release_name }}
         run: |
-          TAG="$RELEASE_NAME"
-          TITLE="$TAG"
-          SUMMARY="$(git log -1 --format=%s "$GITHUB_SHA" | sed -E 's/^[Rr]elease:[[:space:]]*//')"
+          SUMMARY="$(git log -1 --format=%s "$COMMIT_SHA" | sed -E 's/^Release:[[:space:]]*//')"
           {
             echo "## ${SUMMARY:-Changes}"
             echo
-            git log -1 --format=%b "$GITHUB_SHA" | sed '/^Co-Authored-By: /d'
+            git log -1 --format=%b "$COMMIT_SHA" | sed '/^Co-Authored-By: /d'
             echo
             echo "---"
             echo
-            echo "Build ID: \`${GITHUB_SHA::7}\`, commit ${GITHUB_SHA}"
+            echo "Build ID: \`${COMMIT_SHA::7}\`, commit ${COMMIT_SHA}"
           } > release-notes.md
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" ci-artifacts/* --clobber
-            gh release edit "$TAG" \
-              --target "$GITHUB_SHA" \
-              --title "$TITLE" \
-              --notes-file release-notes.md
-          else
-            gh release create "$TAG" ci-artifacts/* \
-              --target "$GITHUB_SHA" \
-              --title "$TITLE" \
-              --notes-file release-notes.md
-          fi
+          gh release create "$RELEASE_NAME" ci-artifacts/* \
+            --target "$COMMIT_SHA" \
+            --title "$RELEASE_NAME" \
+            --notes-file release-notes.md
