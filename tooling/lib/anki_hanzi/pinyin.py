@@ -9,7 +9,6 @@ from typing import Any
 
 from dragonmapper import transcriptions
 
-
 PINYIN_SEPARATOR_RE = re.compile(r"[\s'’·-]+")
 PINYIN_NUMBERED_TOKEN_RE = re.compile(r"[A-Za-züÜv:]+[1-5]?")
 

@@ -7,7 +7,6 @@ from pathlib import Path
 
 from anki_hanzi.enrichment.bct.model import BctSourceEntry, BctSourceTerm
 
-
 BCT_LEVEL_FILES = {
     "a": "BCTA_cihui.txt",
     "b": "BCTB_cihui.txt",

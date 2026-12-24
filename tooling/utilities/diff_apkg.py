@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-
 FIELD_SEPARATOR = "\x1f"
 DEFAULT_REPORT = Path("build_reports/apkg_diff.md")
 VOLATILE_FIELDS = {"BuildID"}
@@ -456,8 +455,7 @@ def section_limited(lines: list[str], title: str, rows: list[str], limit: int | 
         return
 
     displayed_rows = rows if limit is None else rows[:limit]
-    for row in displayed_rows:
-        lines.append(row)
+    lines.extend(displayed_rows)
     if limit is not None and len(rows) > limit:
         lines.append(f"- ... {len(rows) - limit} more omitted by --limit")
     lines.append("")

@@ -8,7 +8,6 @@ from anki_hanzi.enrichment.hsk.pipeline import (
 )
 from anki_hanzi.enrichment.hsk.source import HANZI_DEDUPE_KEY
 
-
 __all__ = [
     "HANZI_DEDUPE_KEY",
     "HskEnrichmentResult",

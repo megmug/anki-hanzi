@@ -7,7 +7,6 @@ from anki_hanzi.enrichment.hsk.source import LEVELS as HSK_LEVELS
 from anki_hanzi.enrichment.yct import YCT_LEVELS
 from anki_hanzi.lexicon import LexiconForm, LexiconState
 
-
 # Frequency tags are left out: they apply to the whole word, not to one reading.
 COURSE_TAG_RANKS = {
     tag: rank

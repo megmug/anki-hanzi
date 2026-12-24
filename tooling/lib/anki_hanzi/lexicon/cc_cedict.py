@@ -13,7 +13,6 @@ from anki_hanzi.lexicon.definitions import split_definition_text
 from anki_hanzi.lexicon.state import LexiconSource, LexiconState, LexiconWord, ParseSummary
 from anki_hanzi.pinyin import normalize_single_pinyin
 
-
 LINE_RE = re.compile(r"^(?P<traditional>\S+)\s+(?P<simplified>\S+)\s+\[(?P<pinyin>.+?)\]\s+/(?P<definitions>.*)/$")
 VARIANT_NOTE_RE = re.compile(r"^(?:\w+ )?variant of ", re.IGNORECASE)
 MISSING_IDEOGRAPH_PLACEHOLDERS = frozenset({"□"})

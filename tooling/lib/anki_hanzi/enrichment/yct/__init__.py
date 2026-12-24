@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
-import re
 from typing import Any
 
 from anki_hanzi.enrichment.model import EnrichmentStageResult
 from anki_hanzi.lexicon import LexiconState
 from anki_hanzi.lexicon.state import LexiconForm
 from anki_hanzi.pinyin import strict_numbered_preserve_case
-
 
 YCT_LEVELS = ("1", "2", "3", "4")
 PINYIN_TOKEN_SEPARATOR_RE = re.compile(r"(^|[\s'’·-])(?P<token>r5|er)(?=$|[\s'’·-])")

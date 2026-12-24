@@ -8,7 +8,6 @@ from pathlib import Path
 from .handlers import CurrentDefaultMigration, ErhuaR5DisplayMigration
 from .routing import DefaultStrategy, MigrationRoute, SpecialTransition, plan_route
 
-
 BUILD_INFO_PATH = Path(__file__).resolve().parent / "build_info.json"
 ERHUA_R5_DISPLAY_SOURCE_BUILD = "b11023a"
 ERHUA_R5_DISPLAY_TARGET_BUILD = "fd6ecb0"
@@ -32,7 +31,7 @@ def read_build_info() -> dict:
         return {}
     try:
         return json.loads(BUILD_INFO_PATH.read_text(encoding="utf-8"))
-    except Exception:
+    except (OSError, ValueError):
         return {}
 
 

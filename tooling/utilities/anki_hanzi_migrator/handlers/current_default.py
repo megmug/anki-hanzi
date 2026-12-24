@@ -19,10 +19,10 @@ from typing import Any
 
 try:
     from aqt import mw
-except Exception:  # pragma: no cover - Anki provides this at add-on runtime.
+except ImportError:  # pragma: no cover - Anki provides this at add-on runtime.
     mw = None
 
-from .base import MigrationStepHandler, ReportItem, report_item
+from .base import MigrationError, MigrationStepHandler, ReportItem, report_item
 
 IMPORTED_ROOT = "汉字 (Hànzì)"
 
@@ -125,7 +125,7 @@ def ids2str_local(ids):
 def all_decks_from_mw():
     try:
         return [(int(item.id), item.name) for item in mw.col.decks.all_names_and_ids()]
-    except Exception:
+    except AttributeError:
         return [(int(did), deck["name"]) for did, deck in mw.col.decks.decks.items()]
 
 
@@ -137,7 +137,7 @@ def deck_name_from_mw(did):
 def deck_id_by_name(name):
     matches = [did for did, deck_name in all_decks_from_mw() if deck_name == name]
     if len(matches) != 1:
-        raise Exception(f"Expected exactly one deck named {name!r}, found {len(matches)}")
+        raise MigrationError(f"Expected exactly one deck named {name!r}, found {len(matches)}")
     return matches[0]
 
 
@@ -160,7 +160,7 @@ def table_columns(table_name):
 def get_mw_notetype(mid):
     notetype = mw.col.models.get(mid)
     if not notetype:
-        raise Exception(f"Missing notetype {mid}")
+        raise MigrationError(f"Missing notetype {mid}")
     return notetype
 
 
@@ -268,7 +268,7 @@ def stable_note_id(kind, simplified, pinyin):
     pinyin = normalized_note_pinyin(plain_text(pinyin))
     if not kind or not simplified or not pinyin:
         return None
-    return hashlib.sha256(f"{kind}\0{simplified}\0{pinyin}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{kind}\0{simplified}\0{pinyin}".encode()).hexdigest()
 
 
 def build_key(fields, kind):
@@ -343,14 +343,14 @@ def card_row(card_id):
         card_id,
     )
     if not row:
-        raise Exception(f"Card not found: {card_id}")
+        raise MigrationError(f"Card not found: {card_id}")
     return row_dict(CARD_COLUMNS, row)
 
 
 def collect_current_records(root):
     dids = deck_ids_under(root)
     if not dids:
-        raise Exception(f"No decks found under root={root!r}")
+        raise MigrationError(f"No decks found under root={root!r}")
 
     cids = cards_in_decks(dids)
     records = []
@@ -363,7 +363,7 @@ def collect_current_records(root):
             card["nid"],
         )
         if not note_row:
-            raise Exception(f"Card {cid} references missing note {card['nid']}; migration is blocked")
+            raise MigrationError(f"Card {cid} references missing note {card['nid']}")
 
         note_id, guid, mid, flds, tags = note_row
         notetype = get_mw_notetype(mid)
@@ -420,7 +420,7 @@ OLD_HANZI_NOTETYPE_PREFIX = "Basic - New HSK (2025) - "
 def is_hanzi_notetype_name(name):
     if not name:
         return False
-    return name.startswith(HANZI_NOTETYPE_PREFIX) or name.startswith(OLD_HANZI_NOTETYPE_PREFIX)
+    return name.startswith((HANZI_NOTETYPE_PREFIX, OLD_HANZI_NOTETYPE_PREFIX))
 
 
 def remove_empty_source_notetypes(source_notetypes):
@@ -652,7 +652,7 @@ def special_match_type_counts(match_plan):
 @contextmanager
 def extract_apkg_collection(apkg_path):
     if not os.path.exists(apkg_path):
-        raise Exception(f"APKG_PATH does not exist: {apkg_path}")
+        raise MigrationError(f"APKG_PATH does not exist: {apkg_path}")
 
     with tempfile.TemporaryDirectory(prefix="hanzi-state-apply-preview-") as tempdir:
         with zipfile.ZipFile(apkg_path) as archive:
@@ -663,7 +663,7 @@ def extract_apkg_collection(apkg_path):
                     db_name = candidate
                     break
             if not db_name:
-                raise Exception("APKG contains no collection.anki2/collection.anki21")
+                raise MigrationError("APKG contains no collection.anki2/collection.anki21")
             db_path = os.path.join(tempdir, db_name)
             with archive.open(db_name) as source, open(db_path, "wb") as target:
                 target.write(source.read())
@@ -673,7 +673,7 @@ def extract_apkg_collection(apkg_path):
 def load_legacy_apkg_metadata(conn):
     row = conn.execute("select models, decks from col").fetchone()
     if not row:
-        raise Exception("APKG collection has no col row")
+        raise MigrationError("APKG collection has no col row")
     models_json, decks_json = row
     models = {int(mid): model for mid, model in json.loads(models_json).items()}
     decks = {int(did): deck for did, deck in json.loads(decks_json).items()}
@@ -690,7 +690,7 @@ def collect_target_records_from_apkg(apkg_path):
                 "where notes.id is null order by cards.id limit 1"
             ).fetchone()
             if missing_note:
-                raise Exception(f"APKG card {missing_note[0]} references missing note {missing_note[1]}")
+                raise MigrationError(f"APKG card {missing_note[0]} references missing note {missing_note[1]}")
             rows = conn.execute(
                 "select cards.id, cards.nid, cards.did, cards.ord, cards.mod, cards.usn, "
                 "cards.type, cards.queue, cards.due, cards.ivl, cards.factor, cards.reps, "
@@ -707,7 +707,7 @@ def collect_target_records_from_apkg(apkg_path):
                 mid = int(mid)
                 model = models.get(mid)
                 if not model:
-                    raise Exception(f"APKG missing model {mid}")
+                    raise MigrationError(f"APKG missing model {mid}")
                 field_names = [field.get("name", "") for field in model.get("flds", [])]
                 templates = model.get("tmpls", [])
                 tmpl_name = templates[card["ord"]].get("name", "") if 0 <= card["ord"] < len(templates) else ""
@@ -780,14 +780,14 @@ def preset_id_by_name(name):
     configs = mw.col.decks.all_config()
     matches = [conf for conf in configs if conf.get("name") == name]
     if len(matches) != 1:
-        raise Exception(f"Expected exactly one deck preset named {name!r}, found {len(matches)}")
+        raise MigrationError(f"Expected exactly one deck preset named {name!r}, found {len(matches)}")
     return int(matches[0]["id"])
 
 
 def get_import_options():
     try:
         options = mw.col._backend.get_import_anki_package_presets()
-    except Exception:
+    except AttributeError:
         from anki.import_export_pb2 import ImportAnkiPackageOptions
 
         options = ImportAnkiPackageOptions()
@@ -811,7 +811,8 @@ def import_apkg(apkg_path):
 
     try:
         on_op_finished(mw, result, None)
-    except Exception:
+    # The import is done at this point. Failing to refresh the window must not stop the migration.
+    except Exception:  # noqa: BLE001, S110
         pass
 
     import_log = getattr(result, "log", None)
@@ -888,7 +889,7 @@ def insert_revlog_rows(source_rows, target_card_id):
         )
         if existing is not None:
             if row_dict(REVLOG_COLUMNS, existing) != row:
-                raise Exception(f"Conflicting review history at timestamp {row['id']}; refusing to overwrite it")
+                raise MigrationError(f"Conflicting review history at timestamp {row['id']}; refusing to overwrite it")
             mw.col.db.execute("delete from revlog where id = ?", row["id"])
         mw.col.db.execute(
             "insert into revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) "
@@ -1225,14 +1226,17 @@ class CurrentDefaultMigration(MigrationStepHandler):
             "problems": problems,
         }
 
-    def available_deck_roots(self) -> list[dict[str, Any]]:
+    def available_deck_roots(self) -> tuple[list[dict[str, Any]], list[str]]:
+        """Return the decks that can be migrated, and why other decks could not be read."""
         roots = sorted({name.split("::")[0] for _, name in all_decks_from_mw()})
         candidates: list[dict[str, Any]] = []
+        unreadable: list[str] = []
 
         for root in roots:
             try:
                 info = collect_current_records(root)
-            except Exception:
+            except MigrationError as exc:
+                unreadable.append(f"{root}: {exc}")
                 continue
             records = info["records"]
             hanzi_records = [record for record in records if is_hanzi_notetype_name(record.get("notetype_name", ""))]
@@ -1247,7 +1251,7 @@ class CurrentDefaultMigration(MigrationStepHandler):
                 }
             )
 
-        return candidates
+        return candidates, unreadable
 
     def _preflight_problem_report(self, preflight: dict[str, Any]) -> dict[str, Any]:
         touched_unmatched_records = preflight["touched_unmatched"]
@@ -1404,7 +1408,9 @@ class CurrentDefaultMigration(MigrationStepHandler):
             source_snapshot = snapshot_source_state(touched_source)
 
             if preflight["problems"]:
-                raise Exception("Preflight failed:\n" + _build_report_json(self._preflight_problem_report(preflight)))
+                raise MigrationError(
+                    "Preflight failed:\n" + _build_report_json(self._preflight_problem_report(preflight))
+                )
 
             mw.progress.start(label="Deleting old Xiehanzi root deck...", immediate=True)
             try:
@@ -1414,7 +1420,7 @@ class CurrentDefaultMigration(MigrationStepHandler):
 
             notetype_cleanup = remove_empty_source_notetypes(source_notetypes)
             if notetype_cleanup["skipped"]:
-                raise Exception(
+                raise MigrationError(
                     "Old hanzi notetype cleanup was not clean:\n"
                     + json.dumps(notetype_cleanup, ensure_ascii=False, indent=2, sort_keys=True)
                 )
@@ -1426,7 +1432,7 @@ class CurrentDefaultMigration(MigrationStepHandler):
                     {name.split("::")[0] for _, name in all_decks_from_mw() if name.startswith(IMPORTED_ROOT)}
                 )
                 if len(roots) != 1:
-                    raise Exception(f"Could not find imported root {IMPORTED_ROOT!r}; candidates: {roots}")
+                    raise MigrationError(f"Could not find imported root {IMPORTED_ROOT!r}; candidates: {roots}")
                 imported_root = roots[0]
             else:
                 imported_root = IMPORTED_ROOT
@@ -1437,17 +1443,17 @@ class CurrentDefaultMigration(MigrationStepHandler):
             target_card_ids = [record["card"]["id"] for record in target_records]
 
             if target_duplicates:
-                raise Exception(f"Duplicate target keys after import: {len(target_duplicates)}")
+                raise MigrationError(f"Duplicate target keys after import: {len(target_duplicates)}")
             if target_missing_key:
-                raise Exception(f"Target cards without key after import: {len(target_missing_key)}")
+                raise MigrationError(f"Target cards without key after import: {len(target_missing_key)}")
             if target_info["unknown_kind"]:
-                raise Exception(f"Unknown target kind after import: {len(target_info['unknown_kind'])}")
+                raise MigrationError(f"Unknown target kind after import: {len(target_info['unknown_kind'])}")
 
             imported_inventory_mismatches = target_inventory_mismatches(
                 preflight["target_preview_by_key"], target_by_key
             )
             if imported_inventory_mismatches:
-                raise Exception(
+                raise MigrationError(
                     "Imported target inventory differs from preflight. Restore the collection backup:\n"
                     + _build_report_json(imported_inventory_mismatches)
                 )
@@ -1457,7 +1463,7 @@ class CurrentDefaultMigration(MigrationStepHandler):
             imported_match_plan = self.build_match_plan(source_by_key, target_by_key)
             import_match_mismatches = match_plan_mismatches(match_plan, imported_match_plan)
             if import_match_mismatches:
-                raise Exception(
+                raise MigrationError(
                     "Imported card matches differ from preflight. Restore the collection backup:\n"
                     + _build_report_json(import_match_mismatches)
                 )
@@ -1745,7 +1751,8 @@ class CurrentDefaultMigration(MigrationStepHandler):
                 )
             report = "\n".join(lines)
 
-        except Exception:
+        # Whatever goes wrong, roll back the changes and report the error instead of leaving a half migrated deck.
+        except Exception:  # noqa: BLE001
             tb = traceback.format_exc()
             rollback_note = ""
             if state_savepoint_started:
@@ -1753,11 +1760,13 @@ class CurrentDefaultMigration(MigrationStepHandler):
                     mw.col.db.execute("rollback to savepoint hanzi_stateful_apply")
                     mw.col.db.execute("release savepoint hanzi_stateful_apply")
                     rollback_note = "State-apply savepoint rolled back."
-                except Exception:
+                # The report must show that the rollback failed as well.
+                except Exception:  # noqa: BLE001
                     rollback_note = "State-apply rollback failed:\n" + traceback.format_exc()
             try:
                 mw.reset()
-            except Exception:
+            # The original error matters more than a failed refresh of the window.
+            except Exception:  # noqa: BLE001, S110
                 pass
             report = "HANZI STATEFUL MIGRATION FAILED\n\n" + rollback_note + "\n\n" + tb
 

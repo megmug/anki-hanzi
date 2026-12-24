@@ -1,5 +1,3 @@
-#!/usr/bin/env python
-
 """Build the customized hanzi APKG."""
 
 from __future__ import annotations

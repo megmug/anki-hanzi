@@ -18,7 +18,6 @@ from anki_hanzi.enrichment.bct.matching import (
 )
 from anki_hanzi.enrichment.bct.model import BctBucketDefinition
 
-
 BUCKET_DEFINITIONS = {
     "exact_word_single_form": BctBucketDefinition(
         name="exact_word_single_form",

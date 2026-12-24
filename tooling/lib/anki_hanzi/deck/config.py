@@ -12,7 +12,6 @@ from typing import Any
 from anki_hanzi.deck import common
 from anki_hanzi.paths import DEFAULT_DECK_CONFIG
 
-
 SUPPORTED_SELECTION_MODES = {"all", "tagged"}
 SUPPORTED_SELECTION_FIELDS = {"individual_simplified", "mode", "tags"}
 
@@ -99,7 +98,7 @@ def load_deck_config(path: Path | None = None) -> DeckConfig:
         path = DEFAULT_DECK_CONFIG
     raw = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
-        raise ValueError("deck config must be an object")
+        raise TypeError("deck config must be an object")
     unknown_keys = sorted(set(raw) - {"selection", "card_types", "card_settings"})
     if unknown_keys:
         raise ValueError(f"deck config has unknown setting: {', '.join(unknown_keys)}")
@@ -108,7 +107,7 @@ def load_deck_config(path: Path | None = None) -> DeckConfig:
     if selection is None:
         raise ValueError("deck config must define a 'selection' object")
     if not isinstance(selection, dict):
-        raise ValueError("deck config selection must be an object")
+        raise TypeError("deck config selection must be an object")
 
     return DeckConfig(
         card_types=merge_card_types(raw.get("card_types"), defaults.card_types),
@@ -134,7 +133,7 @@ def parse_deck_selection(raw: dict[str, Any], config_path: Path) -> DeckSelectio
             raise ValueError("deck config selection.tags must be a string or a list of strings")
         tags = tuple(tags_raw)
     else:
-        raise ValueError("deck config selection.tags must be a string or a list of strings")
+        raise TypeError("deck config selection.tags must be a string or a list of strings")
 
     return DeckSelection(
         mode=mode,
@@ -151,7 +150,7 @@ def parse_simplified_list(value: Any, field_name: str) -> frozenset[str]:
     if value is None:
         return frozenset()
     if not isinstance(value, list):
-        raise ValueError(f"deck config selection.{field_name} must be a list")
+        raise TypeError(f"deck config selection.{field_name} must be a list")
     if not all(isinstance(item, str) for item in value):
         raise ValueError(f"deck config selection.{field_name} must be a list of strings")
     return frozenset(simplified for simplified in (item.strip() for item in value) if simplified)
@@ -165,7 +164,7 @@ def parse_bool(value: Any, field_name: str) -> bool:
 
 def parse_int(value: Any, field_name: str, minimum: int, maximum: int) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"deck config {field_name} must be an integer")
+        raise TypeError(f"deck config {field_name} must be an integer")
     if isinstance(value, float) and not value.is_integer():
         raise ValueError(f"deck config {field_name} must be an integer")
     try:
@@ -179,7 +178,7 @@ def parse_int(value: Any, field_name: str, minimum: int, maximum: int) -> int:
 
 def parse_float(value: Any, field_name: str, minimum: float, maximum: float) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"deck config {field_name} must be a number")
+        raise TypeError(f"deck config {field_name} must be a number")
     try:
         parsed = float(value)
     except (TypeError, ValueError, OverflowError) as exc:
@@ -193,7 +192,7 @@ def merge_card_types(raw: Any, default: tuple[str, ...]) -> tuple[str, ...]:
     if raw is None:
         return default
     if not isinstance(raw, list):
-        raise ValueError("deck config card_types must be a list")
+        raise TypeError("deck config card_types must be a list")
     if not raw:
         raise ValueError("deck config card_types must not be empty")
     if not all(isinstance(card_type, str) for card_type in raw):
@@ -238,7 +237,7 @@ def merge_card_settings(
 
     def apply_overrides(overrides: Any, target: dict[str, Any], path: str) -> None:
         if not isinstance(overrides, dict):
-            raise ValueError(f"deck config {path} must be an object")
+            raise TypeError(f"deck config {path} must be an object")
         for key, value in overrides.items():
             if key not in target:
                 raise ValueError(f"deck config {path} has unknown setting: {key}")

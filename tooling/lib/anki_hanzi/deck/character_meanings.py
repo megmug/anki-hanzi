@@ -10,7 +10,6 @@ from anki_hanzi.lexicon import LexiconState
 from anki_hanzi.pinyin import numbered_to_display
 from anki_hanzi.rendering.meaning_html import render_meaning_form
 
-
 TAPPABLE_CHARACTER_RE = re.compile(r' data-pinyin="[^"]*">([^<])</span>')
 
 

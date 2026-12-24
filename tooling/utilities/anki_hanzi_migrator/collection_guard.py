@@ -76,6 +76,10 @@ def snapshot_unrelated_database(collection: Collection, deck_root: str) -> dict[
     }
 
 
+def _key_fields(key_columns: tuple[str, ...], key: tuple) -> dict[str, Any]:
+    return dict(zip(key_columns, key))
+
+
 def compare_unrelated_database(before: dict[str, TableSnapshot], after: dict[str, TableSnapshot]) -> dict[str, Any]:
     tables = {}
     problems = []
@@ -91,18 +95,15 @@ def compare_unrelated_database(before: dict[str, TableSnapshot], after: dict[str
             problems.append(f"Protected table schema changed: {table}")
             continue
 
-        def key_fields(key: tuple) -> dict[str, Any]:
-            return dict(zip(old.key_columns, key))
-
         added = sorted(new.rows.keys() - old.rows.keys())
         removed = sorted(old.rows.keys() - new.rows.keys())
         changed = [key for key in sorted(old.rows.keys() & new.rows.keys()) if old.rows[key] != new.rows[key]]
         if added or removed or changed:
-            summary["added"] = [key_fields(key) for key in added]
-            summary["removed"] = [key_fields(key) for key in removed]
+            summary["added"] = [_key_fields(old.key_columns, key) for key in added]
+            summary["removed"] = [_key_fields(old.key_columns, key) for key in removed]
             summary["changed"] = [
                 {
-                    "key": key_fields(key),
+                    "key": _key_fields(old.key_columns, key),
                     "columns": [
                         column
                         for index, column in enumerate(old.columns)

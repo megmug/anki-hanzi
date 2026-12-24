@@ -10,7 +10,6 @@ from pathlib import Path
 from anki_hanzi.enrichment.model import EnrichmentStageResult
 from anki_hanzi.lexicon import LexiconState
 
-
 TOP_FREQUENCY_THRESHOLDS = (500, 2500, 10000)
 
 

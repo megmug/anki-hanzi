@@ -5,7 +5,6 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any, Literal
 
-
 ReportStatus = Literal["ok", "warn", "error"]
 ReportItem = dict[str, Any]
 
@@ -17,6 +16,10 @@ def report_item(status: ReportStatus, title: str, detail: str, details: list[str
         "detail": detail,
         "details": details or [],
     }
+
+
+class MigrationError(Exception):
+    """The collection or package is not in the state that the migration expects."""
 
 
 class MigrationStepHandler(ABC):

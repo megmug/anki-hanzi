@@ -5,11 +5,11 @@ from __future__ import annotations
 import html
 import re
 
-from anki_hanzi.lexicon.definitions import ErhuaVariantDefinition, split_definition_text
-from anki_hanzi.lexicon import LexiconForm, LexiconWord
-from anki_hanzi.pinyin import numbered_to_display, pinyin_syllables, tone_from_numbered_syllable
 from colorize_pinyin import colorized_HTML_string_from_string
 
+from anki_hanzi.lexicon import LexiconForm, LexiconWord
+from anki_hanzi.lexicon.definitions import ErhuaVariantDefinition, split_definition_text
+from anki_hanzi.pinyin import numbered_to_display, pinyin_syllables, tone_from_numbered_syllable
 
 TONE_CLASSES = ["tone0", "tone1", "tone2", "tone3", "tone4"]
 

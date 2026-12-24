@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-
 DECK_INPUTS_DIR = Path("deck_inputs")
 WORD_LIST_DATA_DIR = DECK_INPUTS_DIR / "hsk-3.0-words-list"
 

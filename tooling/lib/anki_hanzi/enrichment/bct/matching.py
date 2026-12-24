@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 
 from anki_hanzi.enrichment.bct.model import (
     BctBucketMatch,
@@ -19,7 +19,6 @@ from anki_hanzi.pinyin import (
     pinyin_base_key,
     strict_numbered_preserve_case,
 )
-
 
 PLAIN_HANZI_TERM_RE = re.compile(r"^[\u3400-\u9fff]+$")
 PINYIN_HINT_RE = re.compile(r"^[A-Za-züÜv:ǖǘǚǜāáǎàēéěèīíǐìōóǒòūúǔù]+[1-5]?$")

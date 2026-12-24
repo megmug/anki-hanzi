@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, TypeAlias
-
+from typing import Any
 
 ERHUA_VARIANT_RE = re.compile(
     r"^erhua (?:variant|form) of (?P<traditional>[^|\[\];,]+)"
@@ -29,14 +28,14 @@ class ErhuaVariantDefinition:
     target_traditional: str
     target_simplified: str
     target_pinyin: str
-    resolved_definitions: list["DefinitionItem"] = field(default_factory=list)
+    resolved_definitions: list[DefinitionItem] = field(default_factory=list)
 
     @property
     def kind(self) -> str:
         return "erhua_variant"
 
 
-DefinitionItem: TypeAlias = PlainDefinition | ErhuaVariantDefinition
+type DefinitionItem = PlainDefinition | ErhuaVariantDefinition
 
 
 def split_definition_text(value: str) -> list[str]:

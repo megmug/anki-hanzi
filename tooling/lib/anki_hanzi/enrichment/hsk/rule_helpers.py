@@ -9,7 +9,6 @@ from dataclasses import dataclass
 
 from anki_hanzi.pinyin import PINYIN_SEPARATOR_RE, strict_numbered_preserve_case
 
-
 LI_RE = re.compile(r"<li>(.*?)</li>", re.IGNORECASE | re.DOTALL)
 
 

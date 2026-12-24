@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -72,9 +73,7 @@ def _default_covers(
     valid_until_index = _index_or_none(strategy.valid_until, known_index)
     if valid_from_index is not None and from_index < valid_from_index:
         return False
-    if valid_until_index is not None and to_index > valid_until_index:
-        return False
-    return True
+    return not (valid_until_index is not None and to_index > valid_until_index)
 
 
 def _default_sort_key(strategy: DefaultStrategy, known_index: dict[str, int]) -> tuple[int, int]:
@@ -100,7 +99,7 @@ def _select_default(
     ]
     if not candidates:
         return None
-    return sorted(candidates, key=lambda strategy: _default_sort_key(strategy, known_index), reverse=True)[0]
+    return max(candidates, key=lambda strategy: _default_sort_key(strategy, known_index))
 
 
 def plan_route(
@@ -145,7 +144,7 @@ def plan_route(
         else:
             transition_ranges.append((from_index, to_index, transition))
     transition_ranges.sort(key=lambda item: (item[0], item[1]))
-    for previous, current in zip(transition_ranges, transition_ranges[1:]):
+    for previous, current in itertools.pairwise(transition_ranges):
         if current[0] < previous[1]:
             problems.append(f"Special transitions {previous[2].name!r} and {current[2].name!r} overlap.")
 
@@ -241,7 +240,7 @@ def plan_route(
     special_by_edge = {(transition.from_build, transition.to_build): transition for transition in special_transitions}
     steps: list[PlannedMigrationStep] = []
 
-    for (from_index, from_build), (to_index, to_build) in zip(breakpoints, breakpoints[1:]):
+    for (from_index, from_build), (to_index, to_build) in itertools.pairwise(breakpoints):
         transition = special_by_edge.get((from_build, to_build))
         if transition is not None:
             steps.append(

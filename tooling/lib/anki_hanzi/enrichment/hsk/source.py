@@ -8,7 +8,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-
 HANZI_DEDUPE_KEY = "Simplified + raw Pinyin"
 LEVELS = ["1", "2", "3", "4", "5", "6", "7-9"]
 HANZI_FIELDS = [

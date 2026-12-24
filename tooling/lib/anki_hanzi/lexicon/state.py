@@ -13,7 +13,6 @@ from anki_hanzi.lexicon.definitions import (
 )
 from anki_hanzi.pinyin import normalize_single_pinyin, sorted_pinyin_readings, split_pinyin_readings
 
-
 ENRICHED_LEXICON_SCHEMA = "hanzi-enriched-lexicon-v2"
 
 
@@ -54,7 +53,7 @@ class LexiconBaseSnapshot:
     summary: dict[str, int]
 
     @classmethod
-    def from_state(cls, state: "LexiconState") -> "LexiconBaseSnapshot":
+    def from_state(cls, state: LexiconState) -> LexiconBaseSnapshot:
         return cls(
             schema=state.schema,
             source=state.source,

@@ -11,19 +11,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
-from anki_hanzi.lexicon import LexiconForm, LexiconState, LexiconWord
-from anki_hanzi.pinyin import (
-    apply_reference_pinyin_case,
-    numbered_pinyin,
-    pinyin_formatting_key,
-    pinyin_reading_in_reference_spacing,
-    source_pinyin_in_dictionary_format,
-)
-from anki_hanzi.enrichment.hsk.rule_helpers import (
-    definition_sets_exact,
-    definitions_from_meaning_html,
-    pinyin_rule_kind,
-)
 from anki_hanzi.enrichment.hsk.model import (
     HskMatchingPair,
     HskSourceForm,
@@ -33,8 +20,20 @@ from anki_hanzi.enrichment.hsk.model import (
     bucket_source_form_ids,
     item_source_form_id,
 )
+from anki_hanzi.enrichment.hsk.rule_helpers import (
+    definition_sets_exact,
+    definitions_from_meaning_html,
+    pinyin_rule_kind,
+)
 from anki_hanzi.enrichment.hsk.source import entry_summary
-
+from anki_hanzi.lexicon import LexiconForm, LexiconState, LexiconWord
+from anki_hanzi.pinyin import (
+    apply_reference_pinyin_case,
+    numbered_pinyin,
+    pinyin_formatting_key,
+    pinyin_reading_in_reference_spacing,
+    source_pinyin_in_dictionary_format,
+)
 
 SourcePreludeConsumptionHandler = Callable[[list[HskSourceForm], set[int]], SourcePreludeConsumption]
 PairConsumptionHandler = Callable[[list[HskMatchingPair], list[HskMatchingPair]], PairConsumption]

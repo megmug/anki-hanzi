@@ -3,21 +3,11 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
-from anki_hanzi.lexicon import LexiconForm, LexiconState, LexiconWord
-from anki_hanzi.pinyin import numbered_pinyin_token_pairs
-from anki_hanzi.enrichment.hsk.rule_helpers import (
-    definition_sets_exact,
-    definitions_from_meaning_html,
-    normalize_matching_definition,
-    pinyin_rule_kind as classify_pinyin,
-    pinyin_rule_readings as pinyin_readings,
-    strip_html_text,
-)
 from anki_hanzi.enrichment.hsk.model import (
     HskMatchingPair,
     HskSourceForm,
@@ -28,7 +18,20 @@ from anki_hanzi.enrichment.hsk.model import (
     group_pairs_by_source_form,
     matching_pair_identity,
 )
-
+from anki_hanzi.enrichment.hsk.rule_helpers import (
+    definition_sets_exact,
+    definitions_from_meaning_html,
+    normalize_matching_definition,
+    strip_html_text,
+)
+from anki_hanzi.enrichment.hsk.rule_helpers import (
+    pinyin_rule_kind as classify_pinyin,
+)
+from anki_hanzi.enrichment.hsk.rule_helpers import (
+    pinyin_rule_readings as pinyin_readings,
+)
+from anki_hanzi.lexicon import LexiconForm, LexiconState, LexiconWord
+from anki_hanzi.pinyin import numbered_pinyin_token_pairs
 
 SourcePreludeMatchingHandler = Callable[
     [dict[int, HskSourceForm], dict[str, list["TargetFormRef"]], set[int], str, str],
@@ -69,7 +72,7 @@ class MatchingRuleDefinition:
     def match_source_prelude(
         self,
         source_forms_by_id: dict[int, HskSourceForm],
-        target_form_index: dict[str, list["TargetFormRef"]],
+        target_form_index: dict[str, list[TargetFormRef]],
         remaining_source_form_ids: set[int],
         bucket: str,
     ) -> SourcePreludeRuleResult:
@@ -837,8 +840,10 @@ MANUAL_PINYIN_OVERRIDE_UNIQUE_RULE = MatchingRuleDefinition(
     scope="pair_pipeline",
     requires=(
         "The source form has a configured manual Pinyin correction",
-        "Exactly one remaining pair matches the corrected Pinyin with complete strict numbered preserve-case "
-        "or compact preserve-case Pinyin-list equality",
+        (
+            "Exactly one remaining pair matches the corrected Pinyin with complete strict numbered preserve-case "
+            "or compact preserve-case Pinyin-list equality"
+        ),
     ),
     selected_pair="the unique pair targeted by the configured corrected Pinyin value",
     handler=match_manual_pinyin_override_pairs,
@@ -885,8 +890,10 @@ EXACT_DEFINITION_ALSO_PR_UNIQUE_RULE = MatchingRuleDefinition(
         "The working set already contains only exact Simplified-compatible pairs",
         "No higher-priority pair-pipeline step consumed this source form",
         "Exactly one remaining pair for the source form has complete normalized definition-set equality",
-        "Every source Pinyin reading is either already on the dictionary form or explicitly listed in the "
-        "dictionary definitions as also pr.",
+        (
+            "Every source Pinyin reading is either already on the dictionary form or explicitly listed in the "
+            "dictionary definitions as also pr."
+        ),
         "At least one source Pinyin reading is an extra also-pr reading not already on the dictionary form",
     ),
     selected_pair="the unique exact-definition pair whose source Pinyin is fully explained by also-pr readings",
@@ -909,10 +916,14 @@ SEMICOLON_SPLIT_EXACT_DEFINITION_ALSO_PR_UNIQUE_RULE = MatchingRuleDefinition(
     requires=(
         "The working set already contains only exact Simplified-compatible pairs",
         "No higher-priority pair-pipeline step consumed this source form",
-        "Exactly one remaining pair for the source form has complete normalized definition-set equality after "
-        "rule-local semicolon splitting",
-        "Every source Pinyin reading is either already on the dictionary form or explicitly listed in the "
-        "dictionary definitions as also pr.",
+        (
+            "Exactly one remaining pair for the source form has complete normalized definition-set equality after "
+            "rule-local semicolon splitting"
+        ),
+        (
+            "Every source Pinyin reading is either already on the dictionary form or explicitly listed in the "
+            "dictionary definitions as also pr."
+        ),
         "At least one source Pinyin reading is an extra also-pr reading not already on the dictionary form",
     ),
     selected_pair=(
@@ -926,8 +937,10 @@ HTML_SUBFORM_DEFINITION_COVER_UNIQUE_RULE = MatchingRuleDefinition(
     requires=(
         "No higher-priority pair-pipeline step consumed this source form",
         "The xiehanzi HTML contains one or more Pinyin/definition subentries",
-        "Each HTML subentry has exactly one strict numbered preserve-case Pinyin dictionary candidate whose "
-        "normalized definition set matches after rule-local semicolon splitting",
+        (
+            "Each HTML subentry has exactly one strict numbered preserve-case Pinyin dictionary candidate whose "
+            "normalized definition set matches after rule-local semicolon splitting"
+        ),
         "The matched subentries cover every remaining dictionary candidate for the source form exactly once",
     ),
     selected_pair="all pairs in the source form whose dictionary forms are covered by xiehanzi HTML subentries",
@@ -939,11 +952,15 @@ SOURCE_SEE_COLLOQUIAL_PR_UNIQUE_RULE = MatchingRuleDefinition(
     requires=(
         "No higher-priority pair-pipeline step consumed this source form",
         "The source has exactly one dictionary candidate with identical Simplified and a different single reading",
-        "The source HTML contains exactly two Pinyin/definition blocks covering all source definitions: one for "
-        "the source reading and one for the dictionary reading, matched with strict numbered preserve-case equality",
+        (
+            "The source HTML contains exactly two Pinyin/definition blocks covering all source definitions: one for "
+            "the source reading and one for the dictionary reading, matched with strict numbered preserve-case equality"
+        ),
         "The source-reading block contains only the exact see Simplified[dictionary Pinyin] reference",
-        "Exactly one bracketed numbered reading in standalone colloquial pr. [reading] (or [reading]) definitions "
-        "equals the source reading converted to strict numbered preserve-case Pinyin",
+        (
+            "Exactly one bracketed numbered reading in standalone colloquial pr. [reading] (or [reading]) definitions "
+            "equals the source reading converted to strict numbered preserve-case Pinyin"
+        ),
     ),
     selected_pair="the sole dictionary candidate with a reciprocal source-reference/colloquial-reading link",
     handler=match_source_see_colloquial_pr_pairs,

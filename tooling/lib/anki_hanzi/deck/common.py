@@ -9,7 +9,6 @@ import genanki
 
 from anki_hanzi.deck import identity
 
-
 DECK_ROOT = "汉字 (Hànzì)"
 OUTPUT_APKG = Path("anki-hanzi.apkg")
 TEMPLATE_RESOURCES_DIR = Path("tooling/lib/anki_hanzi/deck/template_resources")

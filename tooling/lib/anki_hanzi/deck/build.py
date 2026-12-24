@@ -30,7 +30,6 @@ from anki_hanzi.json_io import write_json
 from anki_hanzi.lexicon import ENRICHED_LEXICON_SCHEMA, LexiconState
 from anki_hanzi.lexicon.cc_cedict import load_cedict_state, load_snapshot_manifest, resolve_source_file
 
-
 DEFAULT_REPORT_PATH = Path("build_reports/build_report.json")
 DEFAULT_MIGRATOR_ADDON_SOURCE = Path("tooling/utilities/anki_hanzi_migrator")
 DEFAULT_MIGRATOR_ADDON_OUTPUT = Path("anki-hanzi-migrator.ankiaddon")
@@ -74,7 +73,7 @@ def resolve_build_id() -> str:
             text=True,
             stderr=subprocess.DEVNULL,
         ).strip()
-    except Exception:
+    except (OSError, subprocess.CalledProcessError):
         return "unknown"
 
 
@@ -90,7 +89,7 @@ def resolve_known_build_ids(current_build_id: str) -> list[str]:
                 stderr=subprocess.DEVNULL,
             )
             build_ids = [line.strip() for line in output.splitlines() if line.strip()]
-        except Exception:
+        except (OSError, subprocess.CalledProcessError):
             build_ids = []
 
     if current_build_id and current_build_id not in build_ids:

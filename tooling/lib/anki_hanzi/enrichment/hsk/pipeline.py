@@ -12,14 +12,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from anki_hanzi.enrichment.model import EnrichmentStageResult
-from anki_hanzi.lexicon import LexiconState
 from anki_hanzi.enrichment.hsk.buckets import (
     bucket_definitions_by_phase,
     bucket_definitions_by_priority,
 )
 from anki_hanzi.enrichment.hsk.consumption import (
     apply_pipeline_enrichment_to_state,
+)
+from anki_hanzi.enrichment.hsk.matching import (
+    TargetFormRef,
+    build_source_forms,
+    build_target_form_index,
+    materialize_simplified_match_pairs,
 )
 from anki_hanzi.enrichment.hsk.model import (
     BucketResult,
@@ -34,21 +38,17 @@ from anki_hanzi.enrichment.hsk.model import (
     pair_pipeline_bucket_result,
     source_prelude_bucket_result,
 )
-from anki_hanzi.enrichment.hsk.source import (
-    dedupe_entries,
-    load_hanzi_entries,
-)
-from anki_hanzi.enrichment.hsk.matching import (
-    TargetFormRef,
-    build_source_forms,
-    build_target_form_index,
-    materialize_simplified_match_pairs,
-)
 from anki_hanzi.enrichment.hsk.reports import (
     build_enrichment_report,
     build_enrichment_summary,
     build_matching_report,
 )
+from anki_hanzi.enrichment.hsk.source import (
+    dedupe_entries,
+    load_hanzi_entries,
+)
+from anki_hanzi.enrichment.model import EnrichmentStageResult
+from anki_hanzi.lexicon import LexiconState
 
 
 @dataclass(frozen=True)

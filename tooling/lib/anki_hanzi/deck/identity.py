@@ -6,7 +6,6 @@ import hashlib
 
 import genanki
 
-
 TAG_NAMESPACE = "hanzi"
 
 

@@ -170,9 +170,10 @@ class ReportDialog(QDialog):
 
 
 def _select_deck_root() -> str | None:
-    candidates = registry.CURRENT_DEFAULT.available_deck_roots()
+    candidates, unreadable = registry.CURRENT_DEFAULT.available_deck_roots()
+    unreadable_note = "\n\nThese decks could not be read:\n" + "\n".join(unreadable) if unreadable else ""
     if not candidates:
-        showWarning("No Anki Hanzi deck root could be detected.")
+        showWarning("No Anki Hanzi deck root could be detected." + unreadable_note)
         return None
 
     labels = [
@@ -182,7 +183,7 @@ def _select_deck_root() -> str | None:
     label, ok = QInputDialog.getItem(
         _top_level_window(),
         "Select Hanzi Deck",
-        "Deck root to migrate:",
+        "Deck root to migrate:" + unreadable_note,
         labels,
         0,
         False,
@@ -222,7 +223,8 @@ def _browse_apkg_for_build(build_id: str) -> str | None:
             return None
         try:
             info = registry.CURRENT_DEFAULT.target_apkg_build_info(path)
-        except Exception as exc:
+        # Any file can be selected, so any error means that it is not a usable package.
+        except Exception as exc:  # noqa: BLE001
             showWarning(f"Could not read APKG build information:\n\n{exc}")
             continue
         if info["problems"]:
@@ -239,13 +241,8 @@ def _select_preset(deck_root: str) -> str | None:
         showWarning("No Anki deck presets were found.")
         return None
 
-    default_index = 0
-    try:
-        current_preset = registry.CURRENT_DEFAULT.deck_preset_name(deck_root)
-        if current_preset in presets:
-            default_index = presets.index(current_preset)
-    except Exception:
-        pass
+    current_preset = registry.CURRENT_DEFAULT.deck_preset_name(deck_root)
+    default_index = presets.index(current_preset) if current_preset in presets else 0
 
     preset, ok = QInputDialog.getItem(
         _top_level_window(),
@@ -259,10 +256,7 @@ def _select_preset(deck_root: str) -> str | None:
 
 
 def _resolve_preset(deck_root: str) -> str | None:
-    try:
-        preset = registry.CURRENT_DEFAULT.deck_preset_name(deck_root)
-    except Exception:
-        preset = None
+    preset = registry.CURRENT_DEFAULT.deck_preset_name(deck_root)
     if preset:
         return preset
 
@@ -637,7 +631,8 @@ def run_migration() -> None:
 
     try:
         route, source_info, target_info = _plan_route(deck_root, apkg_path)
-    except Exception as exc:
+    # Nothing has changed yet. Show the reason and stop.
+    except Exception as exc:  # noqa: BLE001
         showCritical(f"Migration route planning failed:\n\n{exc}")
         return
 
@@ -664,7 +659,8 @@ def run_migration() -> None:
                 deck_root=deck_root,
                 target_preset_name=preset_name,
             )
-        except Exception as exc:
+        # Nothing has changed in this step yet. Show the reason and stop.
+        except Exception as exc:  # noqa: BLE001
             showCritical(f"Preflight failed before a report could be created:\n\n{exc}")
             return
 
@@ -689,7 +685,8 @@ def run_migration() -> None:
                     "The target APKG changed during preflight. Restart migration to review the new package."
                 )
             database_before = snapshot_unrelated_database(mw.col, deck_root)
-        except Exception as exc:
+        # Nothing has changed in this step yet. Show the reason and stop.
+        except Exception as exc:  # noqa: BLE001
             showCritical(f"Migration step did not start:\n\n{exc}")
             return
 
@@ -699,13 +696,15 @@ def run_migration() -> None:
                 deck_root=deck_root,
                 target_preset_name=preset_name,
             )
-        except Exception:
+        # The report and the database check below must follow even after a crash.
+        except Exception:  # noqa: BLE001
             result = {"success": False, "json": None, "text": "Migration crashed:\n\n" + traceback.format_exc()}
 
         # Check even failed handlers: a partial migration may already have written data.
         try:
             database_check = compare_unrelated_database(database_before, snapshot_unrelated_database(mw.col, deck_root))
-        except Exception as exc:
+        # A check that cannot run counts as failed.
+        except Exception as exc:  # noqa: BLE001
             database_check = {
                 "success": False,
                 "tables": {},

@@ -55,7 +55,7 @@ def read_snapshot_text(zip_path: Path) -> tuple[bytes, dict[str, str], dict[str,
         "name": EXPECTED_MEMBER,
         "uncompressed_size": info.file_size,
         "compressed_size": info.compress_size,
-        "zip_timestamp": "%04d-%02d-%02dT%02d:%02d:%02d" % info.date_time,
+        "zip_timestamp": "{:04d}-{:02d}-{:02d}T{:02d}:{:02d}:{:02d}".format(*info.date_time),
     }
     return raw, header, member
 
