@@ -72,8 +72,16 @@ jobs:
         run: |
           TAG="$RELEASE_NAME"
           TITLE="$TAG"
-          git log -1 --format=%B "$GITHUB_SHA" \
-            | sed -E -e '1s/^Release:[[:space:]]*//' -e '/^Co-Authored-By: /d' > release-notes.md
+          SUMMARY="$(git log -1 --format=%s "$GITHUB_SHA" | sed -E 's/^[Rr]elease:[[:space:]]*//')"
+          {
+            echo "## ${SUMMARY:-Changes}"
+            echo
+            git log -1 --format=%b "$GITHUB_SHA" | sed '/^Co-Authored-By: /d'
+            echo
+            echo "---"
+            echo
+            echo "Build ID: \`${GITHUB_SHA::7}\`, commit ${GITHUB_SHA}"
+          } > release-notes.md
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" ci-artifacts/* --clobber

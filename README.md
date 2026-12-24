@@ -95,7 +95,8 @@ Then run `nix build --impure`, review the changed data and generated APKG, and c
 ## Publishing a Release
 
 GitHub builds every push, but only publishes a release from `main`, and only if the message of the latest pushed commit starts with `Release:`.
-That message becomes the release description, so it should summarize all changes since the previous release commit.
+The rest of the first line becomes the heading of the release description, and the text below it the changelog, followed by the BuildID and commit.
+The changelog should summarize all changes since the previous release commit.
 The release commit can be empty:
 
 ```bash
