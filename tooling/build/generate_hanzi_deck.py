@@ -13,7 +13,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from anki_hanzi.deck import common
 from anki_hanzi.deck.build import (
     DEFAULT_GENERATED_ZIP_DATETIME,
-    DEFAULT_GENANKI_TIMESTAMP,
     DEFAULT_MIGRATOR_ADDON_OUTPUT,
     DEFAULT_REPORT_PATH,
     build_package,
@@ -78,8 +77,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--timestamp",
         type=float,
-        default=DEFAULT_GENANKI_TIMESTAMP,
-        help="Fixed genanki timestamp for hermetic builds.",
+        default=None,
+        help="Modification time of the notes and note types, as Unix time. Defaults to the current time.",
     )
     parser.add_argument(
         "--deterministic-zip",

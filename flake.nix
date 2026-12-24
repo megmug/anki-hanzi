@@ -34,6 +34,7 @@
         import ./nix/project.nix {
           pkgs = nixpkgs.legacyPackages.${system};
           inherit buildRevision checkoutRoot;
+          buildTimestamp = self.lastModified;
         }
       );
     in
@@ -44,6 +45,7 @@
           (import ./nix/project.nix {
             pkgs = nixpkgs.legacyPackages.${system};
             inherit buildRevision checkoutRoot;
+            buildTimestamp = self.lastModified;
             writeDiagnosticDatabases = true;
           }).package;
       });

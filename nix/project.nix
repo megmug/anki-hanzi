@@ -1,6 +1,7 @@
 {
   pkgs,
   buildRevision,
+  buildTimestamp,
   checkoutRoot,
   writeDiagnosticDatabases ? false,
 }:
@@ -182,8 +183,10 @@ let
         )
       fi
 
+      # Anki only updates existing notes and note types from a package with a
+      # newer timestamp. The commit date increases, but keeps builds reproducible.
       python tooling/build/generate_hanzi_deck.py \
-        --timestamp 1779251987.6 \
+        --timestamp ${toString buildTimestamp} \
         --zip-generated-datetime 2026-05-20T06:39:48 \
         "''${diagnosticDatabaseArgs[@]}"
 
