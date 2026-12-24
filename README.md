@@ -1,28 +1,26 @@
 # anki-hanzi Deck
 
-This repository is a personal project originally forked from [krmanik/Anki-xiehanzi](https://github.com/krmanik/Anki-xiehanzi).
-The original project provides the upstream Anki-xiehanzi deck, website, and browser-based deck generator.
-This fork keeps the parts needed for my own Mandarin study deck and has diverged intentionally.
+An Anki deck for learning to write, pronounce, and understand Chinese characters and words in Simplified Chinese.
 
-## What Is Different
+![Writing 茶 (tea) stroke by stroke on a Write card, which then shows the score](docs/write-card.gif)
 
-Compared with upstream, this fork currently:
+Every word comes with three cards:
 
-- builds an APKG from the current CC-CEDICT snapshot; by default it selects all levels of the pinned HSK 3.0 / New HSK late-2025 word-list revision used for the current 2026 deck, YCT levels 1-4, BCT levels A-B, and the top 10,000 Mandarin frequency words;
-- generates only the active Meaning, Pinyin, and Write card families, without sentence cards or a separate audio-only card type;
-- adds tags such as `hanzi::hsk::1` and `hanzi::freq::top2500`, and uses one subdeck per card type;
-- makes deck generation configurable so any set of tagged cards or individual words from the CC-CEDICT snapshot can be included, up to and including a full CC-CEDICT deck of roughly 360k cards, if so desired (not recommended);
-- deduplicates the original data to avoid redundancy;
-- makes the Write cards score your performance and recommend Again, Hard, Good, or Easy;
-- shows the stroke order when you tap a small character on the back of a Write card;
-- shows the dictionary entry of a single character when you tap it inside the definitions;
-- packages HanziWriter and the required stroke data for offline Write cards, including scoring and configurable recognition leniency;
-- makes Pinyin and Meaning cards generally more usable, fair, and less redundant;
-- bakes deck display settings into the generated templates instead of exposing the old xiehanzi sidebar toggles inside Anki;
-- keeps customization possible by rebuilding the deck with custom options and then using the migrator add-on to import it into Anki, which is more robust than the original xiehanzi approach;
-- allows upgrading the deck to newer versions or other configurations through a bundled migrator add-on with preflight checks and a final verification report, covering a workflow Anki does not handle well by default;
-- keeps the Audio note fields for a future audio implementation, but does not generate or play audio;
-- builds from a much more reproducible Python/Nix pipeline and CI release workflow.
+- **Write**: write the word from memory, stroke by stroke.
+  The card scores your writing and suggests Again, Hard, Good, or Easy.
+- **Pinyin**: see the word and name its pronunciation.
+- **Meaning**: see the word and name one of its meanings.
+
+What you get:
+
+- More than 14,000 words from HSK 3.0, YCT, BCT, and the 10,000 most frequent words, tagged by level.
+- Definitions from CC-CEDICT with tone colors and measure words.
+- Tap any character in a definition to look it up, or a written one to replay its stroke order.
+- The cards work offline.
+- Updates keep your learning progress, using the [migrator add-on](#migrating-from-a-previous-version).
+- Your own selection of words and settings, if you [build the deck yourself](deck_inputs/README.md).
+
+![Tapping 电 in 电话 (telephone) shows the dictionary entry of the character](docs/character-entry.png)
 
 ## How To Use
 
@@ -77,6 +75,7 @@ The development shell does not need `--impure`; only the deck build reads local 
 - `nix/project.nix`: shared build dependencies, deck derivation, and development environment.
 - `deck_inputs/`: committed source inputs for the deck build, including the deck config, pinned CC-CEDICT snapshot, and HSK/xiehanzi word-list submodule.
 - `tooling/`: Python build, utility, shared helper, and card-template code.
+- `docs/`: images for this README.
 - `.github/workflows/`: CI build workflow that runs the Nix build, uploads artifacts, and generates releases.
 - `result/`: where the build artifacts land.
 
@@ -138,15 +137,6 @@ The migrator add-on:
 - copies full scheduler state, suspended state, and revlog for those learned cards,
 - leaves untouched generated cards in their default suspended state,
 - verifies after every step that database records outside the migrated deck tree and all deck presets are unchanged.
-
-## Safety
-
-Before importing or migrating Anki decks, make a full Anki backup.
-The database preservation check covers cards, notes, review history, deck records, note types, fields, templates, and presets.
-It excludes collection-wide bookkeeping (such as sync metadata and tag caches) and media files.
-Any mismatch or verification error stops the migration route; this detects damage but does not automatically roll it back.
-Restore the collection backup if a migration step fails.
-There is currently no generally usable migration path from upstream xiehanzi decks.
 
 ## Acknowledgements
 
