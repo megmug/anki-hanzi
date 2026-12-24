@@ -14,9 +14,9 @@ The update command downloads the current archive from the URL below, validates i
 Then rebuild and commit the changed snapshot, manifest, and reports if the new data is intentional.
 
 - Source URL: `https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.zip`
-- Snapshot date from file header: `2026-10-26T02:33:39Z`
-- Entries from file header: `125320`
+- Snapshot date from file header: `2026-12-24T09:06:28Z`
+- Entries from file header: `125640`
 - Publisher from file header: `MDBG`
 - Snapshot file: `cedict_ts.u8`
-- Snapshot SHA256: `3d8967fe566bc23a74f8ba008d38ac83269a8c7550bd7dc48218fc9bdf284885`
+- Snapshot SHA256: `73abb1a85a39eebd0ea05bc1fdd3eac48aeeb4db4fd1a12b74242cb885807bb0`
 - License: https://creativecommons.org/licenses/by-sa/4.0/
