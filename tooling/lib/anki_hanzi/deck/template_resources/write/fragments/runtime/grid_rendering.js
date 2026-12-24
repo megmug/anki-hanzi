@@ -11,6 +11,13 @@
     );
   }
 
+  function showStrokeOrderOnTap(element, writer) {
+    element.title = "Show stroke order";
+    element.addEventListener("click", function () {
+      writer.animateCharacter();
+    });
+  }
+
   function generateHanziOnFinishQuiz(style = "none", finish = false) {
     var drawGrid = document.getElementById("onfinish-character-target-div");
     if (!drawGrid) {
@@ -37,10 +44,13 @@
             height: size,
             padding: 5,
             strokeColor: stroke_color,
+            outlineColor: outline_color,
+            delayBetweenStrokes: 200,
             charDataLoader: bundleCharDataLoader,
           },
         );
         thumbnailWriters.push(writer);
+        showStrokeOrderOnTap(span, writer);
       } else {
         span.style.display = style;
         span.style.fontSize = size + "px";

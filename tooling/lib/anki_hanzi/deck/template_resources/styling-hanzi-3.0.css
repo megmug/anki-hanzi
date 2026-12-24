@@ -415,6 +415,7 @@
 }
 #onfinish-character-target-div svg {
   display: block;
+  cursor: pointer;
 }
 .writer-complete .writer-canvas-space,
 #back .writer-canvas-space {

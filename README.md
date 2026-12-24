@@ -14,6 +14,7 @@ Compared with upstream, this fork currently:
 - makes deck generation configurable so any set of tagged cards or individual words from the CC-CEDICT snapshot can be included, up to and including a full CC-CEDICT deck of roughly 360k cards, if so desired (not recommended);
 - deduplicates the original data to avoid redundancy;
 - makes the Write cards score your performance and recommend Again, Hard, Good, or Easy;
+- shows the stroke order when you tap a small character on the back of a Write card;
 - packages HanziWriter and the required stroke data for offline Write cards, including scoring and configurable recognition leniency;
 - makes Pinyin and Meaning cards generally more usable, fair, and less redundant;
 - bakes deck display settings into the generated templates instead of exposing the old xiehanzi sidebar toggles inside Anki;
