@@ -249,6 +249,12 @@
   color: var(--text2);
   font-size: 0.85em;
 }
+.hanzi-card:not(.writer-complete) .answer-character {
+  color: transparent;
+  box-shadow: inset 0 -2px var(--text2);
+  -webkit-user-select: none;
+  user-select: none;
+}
 .char {
   font-size: 30px;
   line-height: 1.3;
