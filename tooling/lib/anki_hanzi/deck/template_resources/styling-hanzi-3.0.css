@@ -242,6 +242,13 @@
 .meaning-card li ul {
   margin: 6px 0 12px;
 }
+.meaning-card li.measure-word {
+  list-style: none;
+}
+.measure-word {
+  color: var(--text2);
+  font-size: 0.85em;
+}
 .char {
   font-size: 30px;
   line-height: 1.3;
