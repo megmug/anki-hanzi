@@ -9,7 +9,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: build-apkg-${{ github.ref }}
+  # On main, every push gets its own group, so a later push cannot cancel a release.
+  group: build-apkg-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -45,34 +46,11 @@ jobs:
 
       - name: Collect build artifacts
         env:
-          RELEASE_NAME: ${{ steps.release_meta.outputs.release_name }}
           SHORT_SHA: ${{ steps.release_meta.outputs.short_sha }}
         run: |
           mkdir -p ci-artifacts
           cp -L result/anki-hanzi-${SHORT_SHA}.apkg ci-artifacts/
           cp -L result/anki-hanzi-migrator-${SHORT_SHA}.ankiaddon ci-artifacts/
-          {
-            echo "# anki-hanzi APKG build"
-            echo
-            echo "- Commit: \`${GITHUB_SHA}\`"
-            echo "- Build ID: \`${GITHUB_SHA::7}\`"
-            echo "- Source ref: \`${GITHUB_REF_NAME}\`"
-            echo
-            echo "## Included artifacts"
-            echo
-            echo "- \`anki-hanzi-${SHORT_SHA}.apkg\`"
-            echo "- \`anki-hanzi-migrator-${SHORT_SHA}.ankiaddon\`"
-            echo
-            echo "## Migration add-on"
-            echo
-            echo "Release names use a UTC timestamp plus the target build hash."
-            echo "APKG and migrator add-on filenames keep the plain target build hash."
-            echo "Install the migrator add-on in Anki, create a full collection backup,"
-            echo "then open Tools -> Anki Hanzi Migrator -> Migrate Deck..."
-            echo "Select the existing deck root and target APKG, review the required"
-            echo "package list and each preflight dialog, and apply only when the add-on"
-            echo "reports that the migration step is safe."
-          } > ci-artifacts/README.md
 
       - name: Upload APKG artifacts
         uses: actions/upload-artifact@v6
@@ -82,24 +60,30 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # Only commits on main whose message starts with "Release:" are published.
+      # Their message is the changelog since the previous release.
       - name: Create or update release
-        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+        if: >-
+          github.ref == 'refs/heads/main' &&
+          (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'Release:'))
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_NAME: ${{ steps.release_meta.outputs.release_name }}
         run: |
           TAG="$RELEASE_NAME"
           TITLE="$TAG"
+          git log -1 --format=%B "$GITHUB_SHA" \
+            | sed -E -e '1s/^Release:[[:space:]]*//' -e '/^Co-Authored-By: /d' > release-notes.md
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" ci-artifacts/* --clobber
             gh release edit "$TAG" \
               --target "$GITHUB_SHA" \
               --title "$TITLE" \
-              --notes-file ci-artifacts/README.md
+              --notes-file release-notes.md
           else
             gh release create "$TAG" ci-artifacts/* \
               --target "$GITHUB_SHA" \
               --title "$TITLE" \
-              --notes-file ci-artifacts/README.md
+              --notes-file release-notes.md
           fi

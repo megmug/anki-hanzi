@@ -92,6 +92,26 @@ nix develop --command python tooling/utilities/update_cc_cedict_snapshot.py
 Run this from the project root.
 Then run `nix build --impure`, review the changed data and generated APKG, and commit the updated snapshot only if the change is intended.
 
+## Publishing a Release
+
+GitHub builds every push, but only publishes a release from `main`, and only if the message of the latest pushed commit starts with `Release:`.
+That message becomes the release description, so it should summarize all changes since the previous release commit.
+The release commit can be empty:
+
+```bash
+git commit --allow-empty
+```
+
+```text
+Release: Readable measure words
+
+- Show measure words and cross references with accented Pinyin.
+- Update the HSK word list.
+```
+
+Write each list item on a single line, because GitHub keeps line breaks.
+Releases are named after their build time and commit hash instead of a version number.
+
 ## Migrating from a Previous Version
 
 Each build includes a stateless Anki add-on named `anki-hanzi-migrator-<hash>.ankiaddon`, where `<hash>` is the target build ID.
