@@ -40,6 +40,7 @@ Vendored deck inputs are excluded.
 These modules are imported by build programs and are not direct entry points.
 
 - `lib/anki_hanzi/deck/build.py`: typed lexicon-to-APKG build orchestration.
+- `lib/anki_hanzi/deck/character_meanings.py`: dictionary entries embedded in the templates for tapping characters inside definitions.
 - `lib/anki_hanzi/deck/common.py`: shared paths and genanki deck assembly helpers.
 - `lib/anki_hanzi/deck/config.py`: deck configuration data structures and parser.
 - `lib/anki_hanzi/deck/entries.py`: enriched lexicon state to card-entry selection.

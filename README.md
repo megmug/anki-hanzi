@@ -15,6 +15,7 @@ Compared with upstream, this fork currently:
 - deduplicates the original data to avoid redundancy;
 - makes the Write cards score your performance and recommend Again, Hard, Good, or Easy;
 - shows the stroke order when you tap a small character on the back of a Write card;
+- shows the dictionary entry of a single character when you tap it inside the definitions;
 - packages HanziWriter and the required stroke data for offline Write cards, including scoring and configurable recognition leniency;
 - makes Pinyin and Meaning cards generally more usable, fair, and less redundant;
 - bakes deck display settings into the generated templates instead of exposing the old xiehanzi sidebar toggles inside Anki;

@@ -47,20 +47,30 @@ def pinyin_html(value: str, wrapper_class: str = "pinYinWrapper") -> str:
     return f'<span class="{wrapper_class}"><span class="tone0">{display}</span></span>'
 
 
+def colored_character(character: str, tone_class: str, reading: str) -> str:
+    # The cards use the reading to look up the entry of a tapped character.
+    return f'<span class="{tone_class}" data-pinyin="{reading}">{character}</span>'
+
+
 def colored_characters(value: str, pinyin: str) -> str:
     characters = list(value or "")
     syllables = pinyin_syllables(pinyin)
     if sum(character.isalnum() for character in characters) == len(syllables):
         remaining_syllables = iter(syllables)
-        return "".join(
-            f'<span class="{tone_class_from_numbered_syllable(next(remaining_syllables))}">{character}</span>'
-            if character.isalnum()
-            else character
-            for character in characters
-        )
+        output: list[str] = []
+        for character in characters:
+            if character.isalnum():
+                syllable = next(remaining_syllables)
+                character = colored_character(
+                    character,
+                    tone_class_from_numbered_syllable(syllable),
+                    numbered_to_display(syllable),
+                )
+            output.append(character)
+        return "".join(output)
 
     fallback_class = tone_class_from_numbered_syllable(syllables[0]) if syllables else "tone0"
-    return "".join(f'<span class="{fallback_class}">{character}</span>' for character in characters)
+    return "".join(colored_character(character, fallback_class, "") for character in characters)
 
 
 def reference_pinyin(value: str) -> str:

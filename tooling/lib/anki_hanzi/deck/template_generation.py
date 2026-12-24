@@ -70,6 +70,7 @@ FIELD_SPECS = (
 )
 
 MORE_INFO_SIDEBAR_MARKER = "<!-- __MORE_INFO_SIDEBAR__ -->"
+CHARACTER_POPUP_MARKER = "<!-- __CHARACTER_POPUP__ -->"
 WRITE_FRONT_TEMPLATE_RESOURCE_PATH = "write/front.html"
 WRITE_HANZI_WRITER_LOADER_RESOURCE_PATH = "write/fragments/hanzi_writer_loader.js"
 WRITE_RUNTIME_TEMPLATE_RESOURCE_PATH = "write/fragments/runtime.js"
@@ -156,7 +157,7 @@ STATIC_MEDIA_RESOURCE_PATHS = (
 )
 
 INTERNAL_TEMPLATE_MARKER_PATTERN = re.compile(
-    r"__(?:HANZI|MORE_INFO|SHARED|WRITE)[A-Z0-9_]*__",
+    r"__(?:CHARACTER|HANZI|MORE_INFO|SHARED|WRITE)[A-Z0-9_]*__",
 )
 WRITE_REQUIRED_QFMT_SNIPPETS = (
     ("embedded Hanzi Writer library", "/*! Hanzi Writer v"),
@@ -328,6 +329,16 @@ def render_script_tag(source: str) -> str:
     return f"<script>\n{source}\n</script>"
 
 
+def inject_character_popup(template: str, resource_dir: Path, character_meanings: str) -> str:
+    source = character_meanings + read_text(resource_dir / "scripts/character_popup.js")
+    return replace_unique_template_marker(
+        template,
+        CHARACTER_POPUP_MARKER,
+        render_script_tag(source),
+        "character popup",
+    )
+
+
 def render_shared_js_markers(resource_dir: Path, source: str) -> str:
     for marker, fragment_path, label in SHARED_JS_FRAGMENT_SPECS:
         if marker in source:
@@ -431,6 +442,7 @@ def render_basic_back_template(card_type: str, config: DeckConfig) -> str:
   applyCardSettings();
 </script>
 """
+        + f"{CHARACTER_POPUP_MARKER}\n"
         + render_more_info_sidebar()
     )
     return inject_card_settings(
@@ -448,13 +460,20 @@ def render_write_back_template() -> str:
 @dataclass(frozen=True)
 class BasicCardTemplateRenderer:
     card_type: str
+    resource_dir: Path
 
-    def render(self, config: DeckConfig, hw_data_bundle: Path | None = None) -> CardTemplateSpec:
+    def render(
+        self,
+        config: DeckConfig,
+        hw_data_bundle: Path | None = None,
+        character_meanings: str = "",
+    ) -> CardTemplateSpec:
         front = render_basic_front_template(self.card_type, config)
+        back = render_basic_back_template(self.card_type, config)
         return CardTemplateSpec(
             name=f"Card 1 - {self.card_type}",
             qfmt=front,
-            afmt=render_basic_back_template(self.card_type, config),
+            afmt=inject_character_popup(back, self.resource_dir, character_meanings),
         )
 
 
@@ -462,7 +481,12 @@ class BasicCardTemplateRenderer:
 class WriteCardTemplateRenderer:
     resource_dir: Path
 
-    def render(self, config: DeckConfig, hw_data_bundle: Path | None = None) -> CardTemplateSpec:
+    def render(
+        self,
+        config: DeckConfig,
+        hw_data_bundle: Path | None = None,
+        character_meanings: str = "",
+    ) -> CardTemplateSpec:
         qfmt = render_write_front_template(self.resource_dir)
         qfmt = render_template_text("Write", qfmt, config, hw_data_bundle)
         qfmt = replace_unique_template_marker(
@@ -471,6 +495,7 @@ class WriteCardTemplateRenderer:
             render_more_info_sidebar(),
             "more-info sidebar",
         )
+        qfmt = inject_character_popup(qfmt, self.resource_dir, character_meanings)
         return CardTemplateSpec(
             name="Card 1 - Write",
             qfmt=qfmt,
@@ -491,18 +516,23 @@ class HanziTemplateGenerator:
 
     def card_renderer(self, card_type: str) -> BasicCardTemplateRenderer | WriteCardTemplateRenderer:
         if card_type in {"Meaning", "Pinyin"}:
-            return BasicCardTemplateRenderer(card_type)
+            return BasicCardTemplateRenderer(card_type, resource_dir=self.resource_dir)
         if card_type != "Write":
             raise ValueError(f"unknown card type: {card_type}")
         return WriteCardTemplateRenderer(resource_dir=self.resource_dir)
 
-    def model_specs(self, config: DeckConfig, hw_data_bundle: Path | None = None) -> dict[str, ModelSpec]:
+    def model_specs(
+        self,
+        config: DeckConfig,
+        hw_data_bundle: Path | None = None,
+        character_meanings: str = "",
+    ) -> dict[str, ModelSpec]:
         css = self.css()
         specs: dict[str, ModelSpec] = {}
         for card_type in config.card_types:
             renderer = self.card_renderer(card_type)
             model_name = f"{common.DECK_ROOT}::{card_type}"
-            template = renderer.render(config, hw_data_bundle)
+            template = renderer.render(config, hw_data_bundle, character_meanings)
             validate_composed_template(
                 card_type,
                 template,

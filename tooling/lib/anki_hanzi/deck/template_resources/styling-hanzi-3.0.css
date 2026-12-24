@@ -249,6 +249,22 @@
   color: var(--text2);
   font-size: 0.85em;
 }
+#char_meaning [data-pinyin] {
+  cursor: pointer;
+}
+.popup-character {
+  background: var(--surface4);
+  border-radius: 4px;
+}
+.character-popup {
+  position: fixed;
+  z-index: 10;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 16px));
+  max-height: 45vh;
+  background: var(--surface2);
+  box-shadow: 0 6px 24px #0004;
+}
 .hanzi-card:not(.writer-complete) .answer-character {
   color: transparent;
   box-shadow: inset 0 -2px var(--text2);

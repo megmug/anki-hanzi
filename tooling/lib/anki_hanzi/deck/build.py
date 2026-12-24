@@ -13,6 +13,7 @@ from typing import Any
 import genanki
 
 from anki_hanzi.deck import common
+from anki_hanzi.deck.character_meanings import build_character_meanings
 from anki_hanzi.deck.config import load_deck_config
 from anki_hanzi.deck.entries import EnrichedWordEntry, build_entries_from_state
 from anki_hanzi.deck.hanzi_writer import build_hanzi_writer_bundle, is_writable_hanzi
@@ -266,7 +267,11 @@ def build_package(
             zip_datetime=zip_generated_datetime or DEFAULT_ZIP_DATETIME,
         )
 
-        models = create_models(config, writer_bundle)
+        character_meanings = build_character_meanings(
+            state,
+            [entry for entries in entries_by_card_type.values() for entry in entries],
+        )
+        models = create_models(config, writer_bundle, character_meanings)
         decks = build_decks(models, entries_by_card_type, build_id)
 
         package = genanki.Package(decks, media_files=HanziTemplateGenerator().static_media())
