@@ -3,7 +3,7 @@
 
   inputs = {
     self.submodules = true;
-    nixpkgs.url = "git+https://github.com/nixos/nixpkgs/?ref=nixos-26.05";
+    nixpkgs.url = "git+https://github.com/nixos/nixpkgs/?ref=nixos-26.11";
   };
 
   outputs =
@@ -11,7 +11,6 @@
     let
       systems = [
         "aarch64-darwin"
-        "x86_64-darwin"
         "aarch64-linux"
         "x86_64-linux"
       ];

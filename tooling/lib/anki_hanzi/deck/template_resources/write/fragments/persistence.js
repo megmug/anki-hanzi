@@ -1,103 +1,188 @@
-  // v1.0.0 - https://github.com/SimonLammer/anki-persistence/blob/eeb2e1a9e37c941dd63e1fe6c2a257f043c40e0d/script.js
-  if (void 0 === window.Persistence) {
-    var e = "github.com/SimonLammer/anki-persistence/",
-      t = "_default";
-    if (
-      ((window.Persistence_localStorage = function () {
-        var i = !1;
-        try {
-          null !== window.localStorage &&
-            "object" == typeof window.localStorage &&
-            ((i = !0),
-            (this.clear = function () {
-              for (var t = 0; t < localStorage.length; t++) {
-                var i = localStorage.key(t);
-                0 == i.indexOf(e) && (localStorage.removeItem(i), t--);
+  // v1.1.8 - https://github.com/SimonLammer/anki-persistence/blob/584396fea9dea0921011671a47a0fdda19265e62/script.js
+  if (typeof window.Persistence === "undefined") {
+    var _persistenceKey = "github.com/SimonLammer/anki-persistence/";
+    var _defaultKey = "_default";
+    window.Persistence_sessionStorage = function () {
+      // used in android, iOS, web
+      var isAvailable = false;
+      try {
+        if (typeof window.sessionStorage === "object") {
+          isAvailable = true;
+          this.clear = function () {
+            for (var i = 0; i < sessionStorage.length; i++) {
+              var k = sessionStorage.key(i);
+              if (k.indexOf(_persistenceKey) == 0) {
+                sessionStorage.removeItem(k);
+                i--;
               }
-            }),
-            (this.setItem = function (i, n) {
-              (void 0 == n && ((n = i), (i = t)),
-                localStorage.setItem(e + i, JSON.stringify(n)));
-            }),
-            (this.getItem = function (i) {
-              return (
-                void 0 == i && (i = t),
-                JSON.parse(localStorage.getItem(e + i))
-              );
-            }),
-            (this.removeItem = function (i) {
-              (void 0 == i && (i = t), localStorage.removeItem(e + i));
-            }));
-        } catch (n) {}
-        this.isAvailable = function () {
-          return i;
-        };
-      }),
-      (window.Persistence_sessionStorage = function () {
-        var i = !1;
-        try {
-          "object" == typeof window.sessionStorage &&
-            ((i = !0),
-            (this.clear = function () {
-              for (var t = 0; t < sessionStorage.length; t++) {
-                var i = sessionStorage.key(t);
-                0 == i.indexOf(e) && (sessionStorage.removeItem(i), t--);
+            }
+          };
+          this.setItem = function (key, value) {
+            if (value == undefined) {
+              value = key;
+              key = _defaultKey;
+            }
+            sessionStorage.setItem(_persistenceKey + key, JSON.stringify(value));
+          };
+          this.getItem = function (key) {
+            if (key == undefined) {
+              key = _defaultKey;
+            }
+            return JSON.parse(sessionStorage.getItem(_persistenceKey + key));
+          };
+          this.removeItem = function (key) {
+            if (key == undefined) {
+              key = _defaultKey;
+            }
+            sessionStorage.removeItem(_persistenceKey + key);
+          };
+          this.getAllKeys = function () {
+            var keys = [];
+            var prefixedKeys = Object.keys(sessionStorage);
+            for (var i = 0; i < prefixedKeys.length; i++) {
+              var k = prefixedKeys[i];
+              if (k.indexOf(_persistenceKey) == 0) {
+                keys.push(k.substring(_persistenceKey.length, k.length));
               }
-            }),
-            (this.setItem = function (i, n) {
-              (void 0 == n && ((n = i), (i = t)),
-                sessionStorage.setItem(e + i, JSON.stringify(n)));
-            }),
-            (this.getItem = function (i) {
-              return (
-                void 0 == i && (i = t),
-                JSON.parse(sessionStorage.getItem(e + i))
-              );
-            }),
-            (this.removeItem = function (i) {
-              (void 0 == i && (i = t), sessionStorage.removeItem(e + i));
-            }));
-        } catch (n) {}
-        this.isAvailable = function () {
-          return i;
+            }
+            return keys.sort();
+          };
+        }
+      } catch (err) {}
+      this.isAvailable = function () {
+        return isAvailable;
+      };
+    };
+    window.Persistence_windowKey = function (persistentKey) {
+      // used in windows, linux, mac
+      var obj = window[persistentKey];
+      var isAvailable = false;
+      if (typeof obj === "object") {
+        isAvailable = true;
+        this.clear = function () {
+          obj[_persistenceKey] = {};
         };
-      }),
-      (window.Persistence_windowKey = function (i) {
-        var n = window[i],
-          o = !1;
-        ("object" == typeof n &&
-          ((o = !0),
-          (this.clear = function () {
-            n[e] = {};
-          }),
-          (this.setItem = function (i, o) {
-            (void 0 == o && ((o = i), (i = t)), (n[e][i] = o));
-          }),
-          (this.getItem = function (i) {
-            return (void 0 == i && (i = t), void 0 == n[e][i] ? null : n[e][i]);
-          }),
-          (this.removeItem = function (i) {
-            (void 0 == i && (i = t), delete n[e][i]);
-          }),
-          void 0 == n[e] && this.clear()),
-          (this.isAvailable = function () {
-            return o;
-          }));
-      }),
-      (window.Persistence = new Persistence_sessionStorage()),
-      navigator.userAgent.indexOf("Mobile") > 0 &&
-        ((window.Persistence = new Persistence_localStorage()),
-        Persistence.isAvailable() ||
-          (window.Persistence = new Persistence_sessionStorage())),
-      Persistence.isAvailable() ||
-        (window.Persistence = new Persistence_windowKey("py")),
-      !Persistence.isAvailable())
-    ) {
-      var i = window.location.toString().indexOf("title"),
-        n = window.location.toString().indexOf("main", i);
-      i > 0 &&
-        n > 0 &&
-        n - i < 10 &&
-        (window.Persistence = new Persistence_windowKey("qt"));
+        this.setItem = function (key, value) {
+          if (value == undefined) {
+            value = key;
+            key = _defaultKey;
+          }
+          obj[_persistenceKey][key] = value;
+        };
+        this.getItem = function (key) {
+          if (key == undefined) {
+            key = _defaultKey;
+          }
+          return obj[_persistenceKey][key] == undefined
+            ? null
+            : obj[_persistenceKey][key];
+        };
+        this.removeItem = function (key) {
+          if (key == undefined) {
+            key = _defaultKey;
+          }
+          delete obj[_persistenceKey][key];
+        };
+        this.getAllKeys = function () {
+          return Object.keys(obj[_persistenceKey]);
+        };
+
+        if (obj[_persistenceKey] == undefined) {
+          this.clear();
+        }
+      }
+      this.isAvailable = function () {
+        return isAvailable;
+      };
+    };
+    /*
+     *   client  | sessionStorage | persistentKey | useful location |
+     * ----------|----------------|---------------|-----------------|
+     * web       |       YES      |       -       |       NO        |
+     * windows   |       NO       |       py      |       NO        |
+     * android   |       YES      |       -       |       NO        |
+     * linux 2.0 |       NO       |       qt      |       YES       |
+     * linux 2.1 |       NO       |       qt      |       YES       |
+     * mac 2.0   |       NO       |       py      |       NO        |
+     * mac 2.1   |       NO       |       qt      |       YES       |
+     * iOS       |       YES      |       -       |       NO        |
+     */
+    window.Persistence = new Persistence_sessionStorage(); // android, iOS, web
+    if (!Persistence.isAvailable()) {
+      window.Persistence = new Persistence_windowKey("py"); // windows, mac (2.0)
+    }
+    if (!Persistence.isAvailable()) {
+      var titleStartIndex = window.location.toString().indexOf("title"); // if titleStartIndex > 0, window.location is useful
+      var titleContentIndex = window.location
+        .toString()
+        .indexOf("main", titleStartIndex);
+      if (
+        titleStartIndex > 0 &&
+        titleContentIndex > 0 &&
+        titleContentIndex - titleStartIndex < 10
+      ) {
+        window.Persistence = new Persistence_windowKey("qt"); // linux, mac (2.1)
+      }
+    }
+  }
+
+  // Not part of anki-persistence: on mobile devices, Anki-xiehanzi keeps the data in localStorage instead of sessionStorage.
+  if (
+    navigator.userAgent.indexOf("Mobile") > 0 &&
+    typeof window.Persistence_localStorage === "undefined"
+  ) {
+    window.Persistence_localStorage = function () {
+   
+      var isAvailable = false;
+      try {
+        if (typeof window.localStorage === "object" && window.localStorage) {
+          isAvailable = true;
+          this.clear = function () {
+            for (var i = 0; i < localStorage.length; i++) {
+              var k = localStorage.key(i);
+              if (k.indexOf(_persistenceKey) == 0) {
+                localStorage.removeItem(k);
+                i--;
+              }
+            }
+          };
+          this.setItem = function (key, value) {
+            if (value == undefined) {
+              value = key;
+              key = _defaultKey;
+            }
+            localStorage.setItem(_persistenceKey + key, JSON.stringify(value));
+          };
+          this.getItem = function (key) {
+            if (key == undefined) {
+              key = _defaultKey;
+            }
+            return JSON.parse(localStorage.getItem(_persistenceKey + key));
+          };
+          this.removeItem = function (key) {
+            if (key == undefined) {
+              key = _defaultKey;
+            }
+            localStorage.removeItem(_persistenceKey + key);
+          };
+          this.getAllKeys = function () {
+            var keys = [];
+            var prefixedKeys = Object.keys(localStorage);
+            for (var i = 0; i < prefixedKeys.length; i++) {
+              var k = prefixedKeys[i];
+              if (k.indexOf(_persistenceKey) == 0) {
+                keys.push(k.substring(_persistenceKey.length, k.length));
+              }
+            }
+            return keys.sort();
+          };
+        }
+      } catch (err) {}
+      this.isAvailable = function () {
+        return isAvailable;
+      };
+    };
+    if (new Persistence_localStorage().isAvailable()) {
+      window.Persistence = new Persistence_localStorage();
     }
   }

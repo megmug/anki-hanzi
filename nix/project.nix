@@ -38,11 +38,11 @@ let
     hash = "sha256-wasqEk25KjOyWe8b8FN5OFqFhqE41UD6+6w+0Qxmkvc=";
   };
 
-  materialSymbolsRev = "5d5d1fdd5476f3df3749e9fb872e32021ec7a750";
+  materialSymbolsRev = "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7";
   materialSymbolsOutlinedFont = pkgs.fetchurl {
     name = "MaterialSymbolsOutlined.woff2";
     url = "https://raw.githubusercontent.com/google/material-design-icons/${materialSymbolsRev}/variablefont/MaterialSymbolsOutlined%5BFILL%2CGRAD%2Copsz%2Cwght%5D.woff2";
-    sha256 = "0xy6dnrf1ijkipcfc5lnz87zfjcj2m8m2dmvgb328hakngq3yzjd";
+    sha256 = "1vy6pp6sl4sabgm5bdwga5vnjcrd3h4s3lgiihjv15k3l09qbq1s";
   };
 
   root = toString ../.;
