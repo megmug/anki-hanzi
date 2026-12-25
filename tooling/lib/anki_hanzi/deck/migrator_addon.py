@@ -26,17 +26,6 @@ def _iter_addon_files(source_dir: Path) -> list[Path]:
     return sorted(files)
 
 
-def _write_zip_file(
-    archive: zipfile.ZipFile,
-    arcname: str,
-    data: bytes,
-    timestamp: int,
-) -> None:
-    info = common.dated_zip_info(arcname, timestamp)
-    info.compress_type = zipfile.ZIP_DEFLATED
-    archive.writestr(info, data)
-
-
 def build_migrator_addon(
     *,
     source_dir: Path,
@@ -54,8 +43,8 @@ def build_migrator_addon(
     with zipfile.ZipFile(output_path, "w") as archive:
         for path in _iter_addon_files(source_dir):
             arcname = path.relative_to(source_dir).as_posix()
-            _write_zip_file(archive, arcname, path.read_bytes(), timestamp)
-        _write_zip_file(
+            common.write_to_zip(archive, arcname, path.read_bytes(), timestamp)
+        common.write_to_zip(
             archive,
             "build_info.json",
             (json.dumps(build_info, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8"),

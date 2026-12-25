@@ -85,7 +85,7 @@ def write_package(package: genanki.Package, output_path: Path, timestamp: int) -
     package.write_to_file(buffer, timestamp=timestamp)
     with zipfile.ZipFile(buffer) as source, zipfile.ZipFile(output_path, "w") as output:
         for name in source.namelist():
-            output.writestr(common.dated_zip_info(name, timestamp), source.read(name))
+            common.write_to_zip(output, name, source.read(name), timestamp)
 
 
 def build_package(config_path: Path, output_dir: Path, timestamp: int) -> dict[str, Any]:

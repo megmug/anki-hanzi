@@ -49,5 +49,6 @@ def create_deck(
     return deck
 
 
-def dated_zip_info(filename: str, timestamp: int) -> zipfile.ZipInfo:
-    return zipfile.ZipInfo(filename, time.gmtime(timestamp)[:6])
+def write_to_zip(archive: zipfile.ZipFile, filename: str, data: bytes, timestamp: int) -> None:
+    info = zipfile.ZipInfo(filename, time.gmtime(timestamp)[:6])
+    archive.writestr(info, data, zipfile.ZIP_DEFLATED)
