@@ -4,6 +4,5 @@ target-version = "py313"
 exclude = [
   "build_reports",
   "deck_inputs",
-  "node_modules",
   "result",
 ]

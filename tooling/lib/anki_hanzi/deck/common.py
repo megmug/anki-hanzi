@@ -13,9 +13,10 @@ from anki_hanzi.deck import identity
 
 DECK_ROOT = "汉字 (Hànzì)"
 TEMPLATE_RESOURCES_DIR = Path("tooling/lib/anki_hanzi/deck/template_resources")
-HANZI_WRITER_PACKAGE_JSON = Path("node_modules/hanzi-writer/package.json")
-HANZI_WRITER_BUNDLE = Path("node_modules/hanzi-writer/dist/hanzi-writer.min.js")
-HANZI_WRITER_DATA_DIR = Path("node_modules/hanzi-writer-data")
+# The Nix build downloads these and puts them next to the committed resources.
+HANZI_WRITER_PACKAGE_JSON = TEMPLATE_RESOURCES_DIR / "hanzi-writer/package.json"
+HANZI_WRITER_BUNDLE = TEMPLATE_RESOURCES_DIR / "hanzi-writer/dist/hanzi-writer.min.js"
+HANZI_WRITER_DATA_DIR = TEMPLATE_RESOURCES_DIR / "hanzi-writer-data"
 
 CARD_TYPES = ["Meaning", "Pinyin", "Write"]
 

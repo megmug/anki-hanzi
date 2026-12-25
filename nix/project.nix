@@ -32,9 +32,14 @@ let
     ]
   );
 
-  yarnOfflineCache = pkgs.fetchYarnDeps {
-    yarnLock = ../yarn.lock;
-    hash = "sha256-wasqEk25KjOyWe8b8FN5OFqFhqE41UD6+6w+0Qxmkvc=";
+  hanziWriter = pkgs.fetchzip {
+    url = "https://registry.npmjs.org/hanzi-writer/-/hanzi-writer-3.7.3.tgz";
+    hash = "sha256-mPHLvGtMArva8cW1n77giUYUKOgJfYnYomVRMXdKBU4=";
+  };
+
+  hanziWriterData = pkgs.fetchzip {
+    url = "https://registry.npmjs.org/hanzi-writer-data/-/hanzi-writer-data-2.0.1.tgz";
+    hash = "sha256-cqk5ztuDQJ2Krma7j1qRvB1iiXtEWHObhbnJvIKt4ek=";
   };
 
   materialSymbolsRev = "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7";
@@ -44,58 +49,6 @@ let
     sha256 = "1vy6pp6sl4sabgm5bdwga5vnjcrd3h4s3lgiihjv15k3l09qbq1s";
   };
 
-  root = toString ../.;
-  relPath =
-    path:
-    let
-      pathString = toString path;
-    in
-    if pathString == root then "" else pkgs.lib.removePrefix (root + "/") pathString;
-
-  localBuildSource = pkgs.lib.cleanSourceWith {
-    name = "anki-hanzi-local-build-source";
-    src = ../.;
-    filter =
-      path: type:
-      let
-        rel = relPath path;
-        base = baseNameOf path;
-        pathSegments = pkgs.lib.splitString "/" rel;
-        isUnderRootDir = dir: rel == dir || pkgs.lib.hasPrefix (dir + "/") rel;
-        hasPathSegment = segment: builtins.elem segment pathSegments;
-        excludedRootDirs = [
-          ".agents"
-          ".backup"
-          ".codex"
-          ".config"
-          ".direnv"
-          ".git"
-          ".npm-cache"
-          ".yarn-cache"
-          "build_reports"
-          "ci-artifacts"
-          "node_modules"
-          "result"
-        ];
-        excludedDirNames = [
-          ".pytest-cache"
-          ".pytest_cache"
-          "__pycache__"
-        ];
-        isGeneratedFile =
-          base == ".DS_Store"
-          || base == ".backup"
-          || base == ".config"
-          || base == ".env.local"
-          || pkgs.lib.hasPrefix ".env." base
-          || pkgs.lib.hasSuffix ".apkg" base
-          || pkgs.lib.hasSuffix "_report.json" base
-          || pkgs.lib.hasSuffix "_comparison.json" base;
-      in
-      !(pkgs.lib.any isUnderRootDir excludedRootDirs)
-      && !(pkgs.lib.any hasPathSegment excludedDirNames)
-      && !(type != "directory" && isGeneratedFile);
-  };
   gitMetadataSource = pkgs.lib.cleanSourceWith {
     name = "anki-hanzi-git-metadata";
     src = checkoutRoot;
@@ -133,44 +86,26 @@ let
           "${buildRevision}" > "$out"
       '';
 
-  buildTools = with pkgs; [
-    nodejs_26
-    pythonEnv
-    nixfmt
-    prettier
-    ruff
-    treefmt
-  ];
-
   hanzi-apkg = pkgs.stdenvNoCC.mkDerivation {
     pname = "anki-hanzi-custom-apkg";
     version = "2025-local";
-    src = localBuildSource;
-    inherit yarnOfflineCache;
-
-    nativeBuildInputs = buildTools ++ [ pkgs.yarnConfigHook ];
-
-    configurePhase = ''
-      runHook preConfigure
-      runHook postConfigure
-    '';
+    src = ../.;
+    nativeBuildInputs = [ pythonEnv ];
 
     buildPhase = ''
       runHook preBuild
 
-      export HOME="$TMPDIR/home"
-      mkdir -p "$HOME"
-
       export ANKI_HANZI_BUILD_ID="${resolvedBuildId}"
       export ANKI_HANZI_KNOWN_BUILD_IDS="$(cat ${knownBuildIdsFile})"
-      echo "=== material symbols: google/material-design-icons ${materialSymbolsRev} ==="
 
-      install -Dm644 ${materialSymbolsOutlinedFont} \
-        tooling/lib/anki_hanzi/deck/template_resources/fonts/_MaterialSymbolsOutlined.woff2
+      resources=tooling/lib/anki_hanzi/deck/template_resources
+      ln -s ${hanziWriter} "$resources/hanzi-writer"
+      ln -s ${hanziWriterData} "$resources/hanzi-writer-data"
+      install -Dm644 ${materialSymbolsOutlinedFont} "$resources/fonts/_MaterialSymbolsOutlined.woff2"
 
       # Files from the Nix store are dated 1970, but ZIP archives need 1980 or later.
       # The build replaces the date of all packaged files with the timestamp below.
-      find tooling/lib/anki_hanzi/deck/template_resources -type f -exec touch {} +
+      find "$resources" -type f -exec touch {} +
 
       # Anki only updates existing notes and note types from a package with a
       # newer timestamp. The commit date increases, but keeps builds reproducible.
@@ -188,13 +123,13 @@ in
 {
   package = hanzi-apkg;
   devShell = pkgs.mkShell {
-    packages = buildTools ++ [
-      pkgs.yarn
+    packages = [
+      pythonEnv
       pkgs.git
+      pkgs.nixfmt
+      pkgs.prettier
+      pkgs.ruff
+      pkgs.treefmt
     ];
-    shellHook = ''
-      export YARN_CACHE_FOLDER="$PWD/.yarn-cache"
-      export npm_config_cache="$PWD/.npm-cache"
-    '';
   };
 }
