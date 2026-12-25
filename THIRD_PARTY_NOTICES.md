@@ -53,7 +53,7 @@ Anki-xiehanzi credits [this Stack Overflow question](https://stackoverflow.com/q
 ### CC-CEDICT
 
 The definitions come from CC-CEDICT, published by [MDBG](https://www.mdbg.net/chinese/dictionary?page=cc-cedict).
-The deck merges and reformats its entries.
+The deck merges and reformats its entries, and corrects those listed in `generator/lexicon/corrections.py`.
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 
 ### Word Lists

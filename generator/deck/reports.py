@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -23,6 +24,16 @@ class DeckBuildReportInput:
     total_cards: int
     decks_count: int
     timestamp: int
+
+
+def words_with_same_front(write_entries: Sequence[EnrichedWordEntry]) -> list[list[str]]:
+    """Return the words whose Write cards cannot be told apart, because the front hides their characters."""
+    words_by_front: dict[tuple[str, str], list[str]] = {}
+    for entry in write_entries:
+        text = re.sub(r"<[^>]+>", "", entry.meaning_html)
+        front = re.sub(f"[{re.escape(entry.simplified)}]", "_", text)
+        words_by_front.setdefault((entry.pinyin, front), []).append(entry.simplified)
+    return [words for words in words_by_front.values() if len(words) > 1]
 
 
 def build_deck_report(data: DeckBuildReportInput) -> dict[str, Any]:
@@ -52,6 +63,7 @@ def build_deck_report(data: DeckBuildReportInput) -> dict[str, Any]:
                 "entries_by_card_type": entries_by_card_type,
                 "total_words": len(emitted_words),
                 "total_cards": data.total_cards,
+                "write_words_with_same_front": words_with_same_front(data.entries_by_card_type.get("Write", [])),
             },
             "hanzi_writer": {
                 "version": read_hanzi_writer_version(),

@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from generator.lexicon.corrections import correct_entries
 from generator.lexicon.definitions import split_definition_text
 from generator.lexicon.state import LexiconState, LexiconWord, ParseSummary
 from generator.pinyin import normalize_single_pinyin
@@ -99,4 +100,4 @@ def parse_cedict_text(
 
 
 def load_cedict_state(path: Path) -> LexiconState:
-    return parse_cedict_text(path.read_text(encoding="utf-8-sig"))
+    return parse_cedict_text(correct_entries(path.read_text(encoding="utf-8-sig")))

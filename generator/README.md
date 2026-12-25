@@ -11,6 +11,9 @@ The Nix build runs it as `python -m generator` in the repository root, with Hanz
 
 ## Rules
 
+**Correcting dictionary entries:** `lexicon/corrections.py` replaces single entries that CC-CEDICT should correct itself.
+The build aborts as soon as CC-CEDICT changes one of them, so that the correction can be removed.
+
 **Merging dictionary entries:** Entries that share Simplified and Pinyin become one form, starting with the entry that has the most meanings.
 Notes such as "old variant of" do not count as meanings.
 On a tie, the entry whose Traditional form equals the Simplified comes first, then dictionary order applies.
@@ -24,6 +27,9 @@ Each group is alphabetical.
 
 **Order of the readings:** A form can have several readings if a word list differs from the dictionary, such as bù dàn and bú dàn for 不但.
 The reading from CC-CEDICT comes first, and determines the tone colors of the characters.
+
+**Words with the same front:** The front of a Write card shows only the Pinyin and the definitions, so two words can look the same.
+The build report lists them as `write_words_with_same_front`, which should be empty for the default configuration.
 
 **Note IDs:** They depend on the word, and for Meaning notes also on the readings.
 Anki recognizes notes by them, so a change that affects them needs the [migrator](../migrator/README.md).
