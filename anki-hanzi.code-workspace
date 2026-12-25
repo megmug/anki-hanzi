@@ -4,5 +4,40 @@
 			"path": "."
 		}
 	],
-	"settings": {}
+	"extensions": {
+		"recommendations": [
+			"mkhl.direnv",
+			"ms-python.python",
+			"ms-python.vscode-pylance",
+			"charliermarsh.ruff",
+			"esbenp.prettier-vscode",
+			"jnoortheen.nix-ide",
+			"tamasfe.even-better-toml",
+			"github.vscode-github-actions"
+		]
+	},
+	"settings": {
+		// The same formatters as in treefmt.toml.
+		"[python]": {
+			"editor.formatOnSave": true,
+			"editor.defaultFormatter": "charliermarsh.ruff"
+		},
+		"[html]": {
+			"editor.formatOnSave": true,
+			"editor.defaultFormatter": "esbenp.prettier-vscode"
+		},
+		"[css]": {
+			"editor.formatOnSave": true,
+			"editor.defaultFormatter": "esbenp.prettier-vscode"
+		},
+		"[javascript]": {
+			"editor.formatOnSave": true,
+			"editor.defaultFormatter": "esbenp.prettier-vscode"
+		},
+		"[nix]": {
+			"editor.formatOnSave": true,
+			"editor.defaultFormatter": "jnoortheen.nix-ide"
+		},
+		"nix.formatterPath": "nixfmt"
+	}
 }

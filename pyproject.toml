@@ -10,3 +10,4 @@ exclude = [
 [tool.pyright]
 include = ["generator", "migrator", "utilities"]
 pythonVersion = "3.13"
+typeCheckingMode = "standard"
