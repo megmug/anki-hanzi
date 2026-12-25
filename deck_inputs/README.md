@@ -1,19 +1,17 @@
 # Deck Inputs
 
-This directory contains source inputs that are read to build this fork's APKG.
+This directory contains the data and the configuration that the deck is built from.
 
 ## Contents
 
 - `hsk-3.0-words-list/`: upstream HSK/xiehanzi word-list submodule.
-  The active build reads its prepared New HSK (2025), YCT, and BCT lists plus its Mandarin frequency list.
+  The build reads its prepared New HSK (2025), YCT, and BCT lists plus its Mandarin frequency list.
 - `cc-cedict/`: CC-CEDICT snapshot used to build the internal lexicon state.
   It is committed because MDBG only offers the latest version for download.
   Its header names the date, the number of entries, and the license.
 - `deck_config.json`: deck selection config.
   It selects which enriched hanzi study targets become generated notes, such as HSK, YCT, BCT, and frequency-tagged words plus specific Simplified words.
   It can also include an optional `card_settings` object to bake display, Writer difficulty, and scoring settings into the generated templates.
-
-The card templates are in `cards/`.
 
 ## `deck_config.json`
 

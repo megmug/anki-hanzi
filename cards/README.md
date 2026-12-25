@@ -1,28 +1,31 @@
 # Cards
 
-This directory contains the HTML, JavaScript, CSS, and images of the cards, with one HTML file for the front and back of each card type.
+This directory contains the HTML, JavaScript, CSS, and images of the cards.
+Each side of a card has its own file, such as `write_front.html`, and `parts/` contains what several cards have in common.
+
 Files include others with `<!-- include parts/sidebar.html -->` in HTML and `/* include scripts/sidebar.js */` in scripts.
 The build generates the included files in `data/`, which contain the card settings, stroke data, and dictionary entries.
 
 ## Layout
 
 Definitions scroll independently beside the practice area on wider screens and below it on phones.
-Card data and note identities are independent of this layout.
 
 On wider screens, Write cards reserve 60% of the layout for practice, score, and controls; definitions occupy the remaining 40%.
 On phones, definitions, score, and controls sit below the writing area in that order.
-Writer Pinyin appears only in the definitions panel, with the separate prompt retained as a fallback when definitions are hidden by configuration.
+Write cards show the Pinyin only above the definitions, or on its own if the configuration hides the definitions.
 
 The entire Write card surface is `tappable`, opting out of AnkiMobile's tap-to-answer gestures.
 Use Anki's native **Show Answer** control (keep the bottom bar enabled on AnkiMobile).
-The template does not emulate a tap zone or grade a card.
-Other card types retain their normal tap behaviour.
-Hint targets are larger, with a slower stroke animation.
-Resizing the Writer updates existing instances without starting the quiz again.
+Tapping the other card types flips them as usual.
+Rotating the device resizes the writing area without starting again.
+
+## Scripts
 
 `scripts/card_lifecycle.js` owns each card's global listeners and delayed callbacks, disposing them when Anki replaces the card or leaves the reviewer.
 The Writer adapter in `scripts/write/managed_writer.js` also releases quizzes and animations when practice writers or thumbnails are replaced.
 It adapts private hooks of the pinned Hanzi Writer 3.7.3, which has no public disposal API; recheck these hooks on library upgrades.
+
+## Height
 
 On AnkiMobile, card height subtracts the native reviewer toolbar insets from the full viewport.
 It follows orientation and inset changes through CSS, independently of scroll position.
