@@ -43,11 +43,6 @@ https://github.com/chanind/hanzi-writer
 Copyright (c) 2018 Simon Lammer, MIT License with the same permission notice as in `LICENSE`.
 https://github.com/SimonLammer/anki-persistence
 
-### colorize-pinyin
-
-Author: krmanik, ISC License.
-https://github.com/krmanik/colorize-pinyin
-
 ### Showing One Character at a Time
 
 Anki-xiehanzi credits [this Stack Overflow question](https://stackoverflow.com/questions/60285131/i-want-one-character-at-a-time-on-html-page-after-completion-load-next-one) for the code that moves on to the next character of a Write card.

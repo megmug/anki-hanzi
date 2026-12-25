@@ -92,11 +92,6 @@ WRITE_FRONT_FRAGMENT_SPECS = (
         "write hanzi-writer loader",
     ),
     (
-        "<!-- __WRITE_PINYIN_WRAPPER_SCRIPT__ -->",
-        "write/fragments/pinyin_wrapper.js",
-        "write pinyin wrapper script",
-    ),
-    (
         "<!-- __WRITE_RUNTIME_SCRIPT__ -->",
         WRITE_RUNTIME_TEMPLATE_RESOURCE_PATH,
         "write runtime script",
