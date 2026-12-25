@@ -5,13 +5,9 @@ from __future__ import annotations
 import html
 import re
 
-from colorize_pinyin import colorized_HTML_string_from_string
-
 from anki_hanzi.lexicon import LexiconForm, LexiconWord
 from anki_hanzi.lexicon.definitions import ErhuaVariantDefinition, split_definition_text
-from anki_hanzi.pinyin import numbered_to_display, pinyin_syllables, tone_from_numbered_syllable
-
-TONE_CLASSES = ["tone0", "tone1", "tone2", "tone3", "tone4"]
+from anki_hanzi.pinyin import PINYIN_NUMBERED_TOKEN_RE, numbered_to_display, pinyin_syllables
 
 # CC-CEDICT refers to other words as 書經|书经[Shu1 jing1], 年[nian2], or 衛生|卫生, and to a reading alone as [xue4].
 REFERENCE_WORD = r"[^\s()\[\]|,;\"“”]+"
@@ -30,26 +26,24 @@ MEASURE_WORD_PREFIX = "CL:"
 INLINE_MEASURE_WORDS_RE = re.compile(r"\(CL:([^()]+)\)")
 
 
-def tone_class_from_numbered_syllable(value: str) -> str:
-    tone = tone_from_numbered_syllable(value)
-    return "tone0" if tone == 5 else f"tone{tone}"
+def tone_class(syllable: str) -> str:
+    # Neutral tones are written as 5, and letters such as the K in "K ren2" have no number.
+    return f"tone{syllable[-1]}" if syllable[-1] in "1234" else "tone0"
+
+
+def colored_syllable(match: re.Match[str]) -> str:
+    return f'<span class="{tone_class(match[0])}">{numbered_to_display(match[0])}</span>'
 
 
 def pinyin_html(value: str, wrapper_class: str = "pinYinWrapper") -> str:
-    display = numbered_to_display(value)
-    colored = colorized_HTML_string_from_string(
-        display,
-        wrapper_class,
-        TONE_CLASSES,
-    )
-    if colored is not None:
-        return colored
-    return f'<span class="{wrapper_class}"><span class="tone0">{display}</span></span>'
+    # The erhua ending joins the syllable before it: "yi1 dian3 r5" is displayed as "yī diǎnr".
+    value = re.sub(r"\s+(?=r5\b)", "", value)
+    return f'<span class="{wrapper_class}">{PINYIN_NUMBERED_TOKEN_RE.sub(colored_syllable, value)}</span>'
 
 
-def colored_character(character: str, tone_class: str, reading: str) -> str:
+def colored_character(character: str, css_class: str, reading: str) -> str:
     # The cards use the reading to look up the entry of a tapped character.
-    return f'<span class="{tone_class}" data-pinyin="{reading}">{character}</span>'
+    return f'<span class="{css_class}" data-pinyin="{reading}">{character}</span>'
 
 
 def colored_characters(value: str, pinyin: str) -> str:
@@ -63,13 +57,13 @@ def colored_characters(value: str, pinyin: str) -> str:
                 syllable = next(remaining_syllables)
                 character = colored_character(
                     character,
-                    tone_class_from_numbered_syllable(syllable),
+                    tone_class(syllable),
                     numbered_to_display(syllable),
                 )
             output.append(character)
         return "".join(output)
 
-    fallback_class = tone_class_from_numbered_syllable(syllables[0]) if syllables else "tone0"
+    fallback_class = tone_class(syllables[0]) if syllables else "tone0"
     return "".join(colored_character(character, fallback_class, "") for character in characters)
 
 

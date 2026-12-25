@@ -253,13 +253,5 @@ def numbered_to_display(value: str) -> str:
     return "".join(parts)
 
 
-def tone_from_numbered_syllable(value: str) -> int:
-    match = re.search(r"([1-5])$", value or "")
-    if not match:
-        return 5
-    tone = int(match.group(1))
-    return 5 if tone == 5 else tone
-
-
 def pinyin_syllables(value: str) -> list[str]:
     return PINYIN_NUMBERED_TOKEN_RE.findall(value or "")

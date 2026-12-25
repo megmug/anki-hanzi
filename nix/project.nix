@@ -8,25 +8,9 @@
 let
   resolvedBuildId = builtins.substring 0 7 buildRevision;
   pythonBase = pkgs.python313;
-  pythonPackages = pythonBase.pkgs;
-
-  colorize-pinyin = pythonPackages.buildPythonPackage rec {
-    pname = "colorize-pinyin";
-    version = "2.1.1";
-    format = "setuptools";
-
-    src = pkgs.fetchPypi {
-      pname = "colorize_pinyin";
-      inherit version;
-      hash = "sha256-0qqa2uUOqaLVkEJxDugwtQIKF8Ba5cRVeGww4oS+j7k=";
-    };
-
-    doCheck = false;
-  };
 
   pythonEnv = pythonBase.withPackages (
     ps: with ps; [
-      colorize-pinyin
       dragonmapper
       genanki
     ]
