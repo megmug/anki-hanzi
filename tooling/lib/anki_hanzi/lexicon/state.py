@@ -66,6 +66,11 @@ class LexiconForm:
         return (list(self.pinyin_readings), self.pinyin)
 
     @property
+    def displayed_readings(self) -> list[str]:
+        """The reading from CC-CEDICT, followed by the ones that the word lists added."""
+        return [self.pinyin, *(reading for reading in self.pinyin_readings if reading != self.pinyin)]
+
+    @property
     def pinyin_reading_string(self) -> str:
         return " / ".join(self.pinyin_readings or [self.pinyin])
 

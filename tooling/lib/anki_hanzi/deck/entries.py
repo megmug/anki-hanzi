@@ -18,9 +18,11 @@ class EnrichedWordEntry:
     pinyin: str
     meaning_html: str
     tags: tuple[str, ...] = ()
+    # Only Meaning has several notes per word, which differ in their Pinyin.
+    note_id_pinyin: str = ""
 
     def fields(self, card_type: str, build_id: str) -> list[str]:
-        note_id = stable_note_id(card_type, self.simplified, self.pinyin)
+        note_id = stable_note_id(card_type, self.simplified, self.note_id_pinyin)
         return [
             self.simplified,
             self.pinyin,
@@ -48,7 +50,7 @@ def _resolve_display_pinyin(form: LexiconForm) -> str:
 
 def _resolve_display_pinyin_readings(form: LexiconForm) -> list[str]:
     readings: list[str] = []
-    for reading in form.pinyin_readings or [form.pinyin]:
+    for reading in form.displayed_readings:
         display_pinyin = numbered_to_display(reading).strip()
         if display_pinyin:
             readings.append(display_pinyin)
@@ -215,6 +217,8 @@ def build_entries_from_state(
                 pinyin=display_pinyin,
                 meaning_html=render_meaning_form(word, meaning_form.form),
                 tags=_note_tags(set(meaning_form.tags)),
+                # Independent of the displayed order: Anki would add a note with another ID as a new one.
+                note_id_pinyin=numbered_to_display(meaning_form.form.pinyin_reading_string),
             )
             meaning_entries.append(entry)
             word_entry_count += 1
