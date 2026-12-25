@@ -5,23 +5,20 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .handlers import CurrentDefaultMigration, ErhuaR5DisplayMigration
+from .migrations import DEFAULT, ERHUA_R5
 from .routing import DefaultStrategy, MigrationRoute, SpecialTransition, plan_route
 
 BUILD_INFO_PATH = Path(__file__).resolve().parent / "build_info.json"
 ERHUA_R5_DISPLAY_SOURCE_BUILD = "b11023a"
 ERHUA_R5_DISPLAY_TARGET_BUILD = "fd6ecb0"
 
-CURRENT_DEFAULT = CurrentDefaultMigration()
-ERHUA_R5_DISPLAY = ErhuaR5DisplayMigration()
-
 DEFAULT_STRATEGIES = (
     DefaultStrategy(
-        name=CURRENT_DEFAULT.name,
-        description=CURRENT_DEFAULT.description,
+        name=DEFAULT.name,
+        description=DEFAULT.description,
         valid_from=None,
         valid_until=None,
-        handler=CURRENT_DEFAULT,
+        handler=DEFAULT,
     ),
 )
 
@@ -51,11 +48,11 @@ def known_build_ids() -> tuple[str, ...]:
 
 SPECIAL_TRANSITIONS: tuple[SpecialTransition, ...] = (
     SpecialTransition(
-        name=ERHUA_R5_DISPLAY.name,
-        description=ERHUA_R5_DISPLAY.description,
+        name=ERHUA_R5.name,
+        description=ERHUA_R5.description,
         from_build=ERHUA_R5_DISPLAY_SOURCE_BUILD,
         to_build=ERHUA_R5_DISPLAY_TARGET_BUILD,
-        handler=ERHUA_R5_DISPLAY,
+        handler=ERHUA_R5,
     ),
 )
 

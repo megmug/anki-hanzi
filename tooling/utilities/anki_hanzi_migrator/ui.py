@@ -6,6 +6,7 @@ import hashlib
 import html
 import json
 import traceback
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -29,9 +30,10 @@ from aqt.qt import (
 )
 from aqt.utils import showCritical, showInfo, showWarning
 
-from . import registry
+from . import decks, registry
 from .collection_guard import compare_unrelated_database, snapshot_unrelated_database
-from .handlers.base import report_item as _item
+from .decks import Build
+from .migrations import ReportItem, StepReport
 from .routing import MigrationRoute, PlannedMigrationStep
 
 
@@ -61,27 +63,31 @@ def _badge_html(status: str) -> str:
     )
 
 
-def _item_widget(item: dict[str, Any]) -> QWidget:
+def _item_widget(item: ReportItem) -> QWidget:
     frame = QFrame()
     frame.setStyleSheet(
         "QFrame { border: 1px solid #d0d0d0; border-radius: 6px; padding: 8px; } QLabel { border: none; }"
     )
     layout = QHBoxLayout(frame)
-    badge = QLabel(_badge_html(item["status"]))
+    badge = QLabel(_badge_html(item.status))
     badge.setMinimumWidth(44)
     layout.addWidget(badge)
 
     body = QLabel()
     body.setWordWrap(True)
-    details = "".join(
-        f"<li>{html.escape(str(detail))}</li>" for detail in item.get("details", []) if str(detail).strip()
-    )
+    details = "".join(f"<li>{html.escape(detail)}</li>" for detail in item.details)
     details_html = f"<ul>{details}</ul>" if details else ""
     body.setText(
-        f"<div><b>{html.escape(item['title'])}</b><br><span>{html.escape(item['detail'])}</span>{details_html}</div>"
+        f"<div><b>{html.escape(item.title)}</b><br><span>{html.escape(item.detail)}</span>{details_html}</div>"
     )
     layout.addWidget(body)
     return frame
+
+
+def _text_widget(text: str) -> QPlainTextEdit:
+    widget = QPlainTextEdit(text)
+    widget.setReadOnly(True)
+    return widget
 
 
 class RawReportDialog(QDialog):
@@ -92,10 +98,7 @@ class RawReportDialog(QDialog):
         self._report_text = report_text
 
         layout = QVBoxLayout(self)
-        text = QPlainTextEdit()
-        text.setReadOnly(True)
-        text.setPlainText(report_text)
-        layout.addWidget(text)
+        layout.addWidget(_text_widget(report_text))
 
         buttons = QDialogButtonBox()
         copy_report = QPushButton("Copy Report")
@@ -112,15 +115,15 @@ class ReportDialog(QDialog):
         *,
         title: str,
         message: str,
-        items: list[dict[str, Any]],
-        report_text: str,
+        shell_items: list[ReportItem],
+        report: StepReport,
         primary_button_label: str | None = None,
     ) -> None:
         super().__init__(_top_level_window())
         self.setWindowTitle(title)
         self.setMinimumSize(760, 560)
         self._accepted_for_apply = False
-        self._report_text = report_text
+        self._report_text = report.text
 
         layout = QVBoxLayout(self)
         label = QLabel(message)
@@ -131,9 +134,12 @@ class ReportDialog(QDialog):
         scroll.setWidgetResizable(True)
         content = QWidget()
         item_layout = QVBoxLayout(content)
-        for item in items:
+        for item in [*shell_items, *report.items]:
             item_layout.addWidget(_item_widget(item))
-        item_layout.addStretch(1)
+        if report.items:
+            item_layout.addStretch(1)
+        else:
+            item_layout.addWidget(_text_widget(report.text), 1)
         scroll.setWidget(content)
         layout.addWidget(scroll)
 
@@ -170,27 +176,14 @@ class ReportDialog(QDialog):
 
 
 def _select_deck_root() -> str | None:
-    candidates, unreadable = registry.CURRENT_DEFAULT.available_deck_roots()
-    unreadable_note = "\n\nThese decks could not be read:\n" + "\n".join(unreadable) if unreadable else ""
-    if not candidates:
-        showWarning("No Anki Hanzi deck root could be detected." + unreadable_note)
+    roots = decks.hanzi_deck_roots()
+    if not roots:
+        showWarning("No Hanzi deck was found.")
         return None
 
-    labels = [
-        f"{item['root']}  ({item['cards']} cards, {item['touched_cards']} touched, builds {item['build_id_counts']})"
-        for item in candidates
-    ]
-    label, ok = QInputDialog.getItem(
-        _top_level_window(),
-        "Select Hanzi Deck",
-        "Deck root to migrate:" + unreadable_note,
-        labels,
-        0,
-        False,
-    )
-    if not ok or not label:
-        return None
-    return candidates[labels.index(label)]["root"]
+    labels = [f"{root} ({decks.read_deck_build(root)})" for root in roots]
+    label, ok = QInputDialog.getItem(_top_level_window(), "Select Hanzi Deck", "Deck to migrate:", labels, 0, False)
+    return roots[labels.index(label)] if ok and label else None
 
 
 def _select_apkg() -> str | None:
@@ -222,46 +215,14 @@ def _browse_apkg_for_build(build_id: str) -> str | None:
         if not path:
             return None
         try:
-            info = registry.CURRENT_DEFAULT.target_apkg_build_info(path)
+            build = decks.read_package_build(path)
         # Any file can be selected, so any error means that it is not a usable package.
         except Exception as exc:  # noqa: BLE001
             showWarning(f"Could not read APKG build information:\n\n{exc}")
             continue
-        if info["problems"]:
-            showWarning("Selected APKG is not usable:\n\n" + "\n".join(info["problems"]))
-            continue
-        if info["build_id"] == build_id:
+        if build.build_id == build_id:
             return path
-        showWarning(f"Selected APKG has build {info['build_id']}, but this step requires build {build_id}.")
-
-
-def _select_preset(deck_root: str) -> str | None:
-    presets = sorted(config.get("name", "") for config in mw.col.decks.all_config() if config.get("name"))
-    if not presets:
-        showWarning("No Anki deck presets were found.")
-        return None
-
-    current_preset = registry.CURRENT_DEFAULT.deck_preset_name(deck_root)
-    default_index = presets.index(current_preset) if current_preset in presets else 0
-
-    preset, ok = QInputDialog.getItem(
-        _top_level_window(),
-        "Select Deck Preset",
-        "Deck preset to apply after migration:",
-        presets,
-        default_index,
-        False,
-    )
-    return preset if ok and preset else None
-
-
-def _resolve_preset(deck_root: str) -> str | None:
-    preset = registry.CURRENT_DEFAULT.deck_preset_name(deck_root)
-    if preset:
-        return preset
-
-    showWarning("The current deck preset could not be detected automatically. Please select it manually.")
-    return _select_preset(deck_root)
+        showWarning(f"Selected APKG has {build}, but this step requires build {build_id}.")
 
 
 def _confirm_backup() -> bool:
@@ -278,10 +239,6 @@ def _confirm_backup() -> bool:
         QMessageBox.StandardButton.Cancel,
     )
     return result == QMessageBox.StandardButton.Ok
-
-
-def _build_summary(build_id: str, info: dict[str, Any]) -> str:
-    return f"Build ID: {build_id} | Cards: {info['cards']}"
 
 
 def _required_intermediate_builds(route: MigrationRoute) -> list[str]:
@@ -312,90 +269,38 @@ def _missing_apkg_builds(route: MigrationRoute, apkg_paths: dict[str, str] | Non
     return [build_id for build_id in _required_apkg_builds(route) if build_id not in selected]
 
 
-def _route_report_text(
-    *,
-    route: MigrationRoute,
-    source_info: dict[str, Any],
-    target_info: dict[str, Any],
-    apkg_paths: dict[str, str] | None = None,
-) -> str:
-    data = {
-        "schema": "hanzi-stateful-migration-route-v1",
-        "can_apply": route.can_apply,
-        "source": source_info,
-        "target": target_info,
-        "route": {
-            "source_build": route.source_build,
-            "target_build": route.target_build,
-            "target_is_unknown_future": route.target_is_unknown_future,
-            "latest_known_build": route.latest_known_build,
-            "problems": list(route.problems),
-            "required_apkg_builds": _required_apkg_builds(route),
-            "missing_apkg_builds": _missing_apkg_builds(route, apkg_paths),
-            "required_intermediate_builds": _required_intermediate_builds(route),
-            "missing_intermediate_builds": _missing_intermediate_builds(route, apkg_paths),
-            "steps": [
-                {
-                    "from_build": step.from_build,
-                    "to_build": step.to_build,
-                    "kind": step.kind,
-                    "name": step.name,
-                    "description": step.description,
-                    "apkg_path": (apkg_paths or {}).get(step.to_build),
-                }
-                for step in route.steps
-            ],
-        },
-    }
+def _route_report_text(route: MigrationRoute, source: Build, target: Build) -> str:
     lines = [
-        "HANZI STATEFUL MIGRATION ROUTE",
-        f"source build: {route.source_build}",
-        f"target build: {route.target_build}",
-        f"target unknown future: {route.target_is_unknown_future}",
-        f"steps: {len(route.steps)}",
+        f"Current deck: {source}",
+        f"Target package: {target}",
+        *(f"Problem: {problem}" for problem in route.problems),
+        *(f"Step {number}: {_step_text(step)}" for number, step in enumerate(route.steps, 1)),
     ]
-    if route.problems:
-        lines.append("status: blocked")
-        lines.extend(f"  {problem}" for problem in route.problems)
-    else:
-        lines.append("status: route ready")
-    return "\n".join(lines) + "\n\n" + _json_text(data)
+    return "\n".join(lines)
 
 
-def _route_overview_items(
-    *,
-    route: MigrationRoute,
-    source_info: dict[str, Any],
-    target_info: dict[str, Any],
-) -> list[dict[str, Any]]:
+def _step_text(step: PlannedMigrationStep) -> str:
+    return f"{step.from_build} -> {step.to_build}, {step.name}"
+
+
+def _route_overview_items(route: MigrationRoute, source: Build, target: Build) -> list[ReportItem]:
     items = [
-        _item(
-            "ok" if not source_info["problems"] else "error",
-            "Source build",
-            _build_summary(route.source_build, source_info),
-            source_info["problems"],
-        ),
-        _item(
-            "warn" if route.target_is_unknown_future else "ok",
-            "Target build",
-            _build_summary(route.target_build, target_info),
-            (
-                [f"Target is not in the known checkpoint list; treating it as future after {route.latest_known_build}."]
-                if route.target_is_unknown_future
-                else []
-            )
-            + target_info["problems"],
+        ReportItem("ok" if source.build_id else "error", "Current deck", str(source)),
+        ReportItem(
+            "ok" if target.build_id and not route.target_is_unknown_future else "warn",
+            "Target package",
+            str(target),
+            ["This package is newer than the add-on."] if route.target_is_unknown_future else [],
         ),
     ]
     if route.problems:
-        items.append(_item("error", "Migration route", "Route planning failed.", list(route.problems)))
-        return items
-
-    step_details = [
-        f"{index}. {step.from_build} -> {step.to_build}: {step.kind} / {step.name}"
-        for index, step in enumerate(route.steps, 1)
-    ]
-    items.append(_item("ok", "Migration route", f"{len(route.steps)} step(s) planned.", step_details))
+        items.append(ReportItem("error", "Migration route", "The migration is not possible.", list(route.problems)))
+    else:
+        items.append(
+            ReportItem(
+                "ok", "Migration route", f"{len(route.steps)} step(s)", [_step_text(step) for step in route.steps]
+            )
+        )
     return items
 
 
@@ -404,16 +309,15 @@ class PackageRequirementsDialog(QDialog):
         self,
         *,
         route: MigrationRoute,
-        source_info: dict[str, Any],
-        target_info: dict[str, Any],
+        source: Build,
+        target: Build,
         apkg_paths: dict[str, str],
     ) -> None:
         super().__init__(_top_level_window())
         self.setWindowTitle("Anki Hanzi Migration Packages")
         self.setMinimumSize(860, 620)
         self._route = route
-        self._source_info = source_info
-        self._target_info = target_info
+        self._report_text = _route_report_text(route, source, target)
         self._apkg_paths = dict(apkg_paths)
         self._accepted_for_apply = False
         self._status_labels: dict[str, QLabel] = {}
@@ -431,7 +335,7 @@ class PackageRequirementsDialog(QDialog):
         scroll.setWidgetResizable(True)
         content = QWidget()
         content_layout = QVBoxLayout(content)
-        for item in _route_overview_items(route=route, source_info=source_info, target_info=target_info):
+        for item in _route_overview_items(route, source, target):
             content_layout.addWidget(_item_widget(item))
 
         package_title = QLabel("<b>Required APKG packages</b>")
@@ -455,7 +359,7 @@ class PackageRequirementsDialog(QDialog):
         else:
             close_button = buttons.addButton(QDialogButtonBox.StandardButton.Ok)
         close_button.clicked.connect(self.reject)
-        copy_report.clicked.connect(lambda: _copy_text(self._report_text()))
+        copy_report.clicked.connect(lambda: _copy_text(self._report_text))
         show_report.clicked.connect(self._show_report)
         layout.addWidget(buttons)
         self._refresh_rows()
@@ -510,16 +414,8 @@ class PackageRequirementsDialog(QDialog):
         if self._continue_button is not None:
             self._continue_button.setEnabled(not _missing_apkg_builds(self._route, self._apkg_paths))
 
-    def _report_text(self) -> str:
-        return _route_report_text(
-            route=self._route,
-            source_info=self._source_info,
-            target_info=self._target_info,
-            apkg_paths=self._apkg_paths,
-        )
-
     def _show_report(self) -> None:
-        dialog = RawReportDialog(title=f"{self.windowTitle()} Report", report_text=self._report_text())
+        dialog = RawReportDialog(title=f"{self.windowTitle()} Report", report_text=self._report_text)
         dialog.exec()
 
     def _continue(self) -> None:
@@ -530,27 +426,13 @@ class PackageRequirementsDialog(QDialog):
         self.accept()
 
 
-def _plan_route(deck_root: str, target_apkg_path: str) -> tuple[MigrationRoute, dict[str, Any], dict[str, Any]]:
-    source_info = registry.CURRENT_DEFAULT.current_deck_build_info(deck_root)
-    target_info = registry.CURRENT_DEFAULT.target_apkg_build_info(target_apkg_path)
-    if source_info["build_id"] is None or target_info["build_id"] is None:
-        source_build = source_info["build_id"] or "<unknown-source>"
-        target_build = target_info["build_id"] or "<unknown-target>"
-        route = registry.plan_migration_route(source_build, target_build)
-        return route, source_info, target_info
-    return registry.plan_migration_route(source_info["build_id"], target_info["build_id"]), source_info, target_info
-
-
 def _collect_required_apkgs(
-    route: MigrationRoute,
-    final_apkg_path: str,
-    source_info: dict[str, Any],
-    target_info: dict[str, Any],
+    route: MigrationRoute, final_apkg_path: str, source: Build, target: Build
 ) -> dict[str, str] | None:
     dialog = PackageRequirementsDialog(
         route=route,
-        source_info=source_info,
-        target_info=target_info,
+        source=source,
+        target=target,
         apkg_paths={route.target_build: final_apkg_path},
     )
     dialog.exec()
@@ -559,52 +441,31 @@ def _collect_required_apkgs(
     return dialog.apkg_paths
 
 
-def _step_context_item(step: PlannedMigrationStep, index: int, total: int, apkg_path: str) -> dict[str, Any]:
-    return _item(
-        "ok",
-        f"Migration step {index}/{total}",
-        f"{step.from_build} -> {step.to_build} using {step.name}",
-        [step.description, f"Target APKG: {Path(apkg_path).name}"],
-    )
-
-
-def _validate_current_step_source(deck_root: str, step: PlannedMigrationStep) -> str | None:
-    current_info = registry.CURRENT_DEFAULT.current_deck_build_info(deck_root)
-    if current_info["problems"]:
-        return "Current deck build could not be identified:\n" + "\n".join(current_info["problems"])
-    if current_info["build_id"] != step.from_build:
-        return f"Current deck build is {current_info['build_id']}, but next step requires {step.from_build}."
-    return None
-
-
-def _validate_current_step_target(apkg_path: str, step: PlannedMigrationStep) -> str | None:
-    target_info = registry.CURRENT_DEFAULT.target_apkg_build_info(apkg_path)
-    if target_info["problems"]:
-        return "Target APKG build could not be identified:\n" + "\n".join(target_info["problems"])
-    if target_info["build_id"] != step.to_build:
-        return f"Target APKG build is {target_info['build_id']}, but this step requires {step.to_build}."
-    return None
+def _validate_step(step: PlannedMigrationStep, deck_root: str, apkg_path: str) -> None:
+    deck_build = decks.read_deck_build(deck_root)
+    if deck_build.build_id != step.from_build:
+        raise ValueError(f"The current deck has {deck_build}, but this step requires build {step.from_build}.")
+    package_build = decks.read_package_build(apkg_path)
+    if package_build.build_id != step.to_build:
+        raise ValueError(f"The package has {package_build}, but this step requires build {step.to_build}.")
 
 
 def _apkg_digest(apkg_path: str) -> str:
-    digest = hashlib.sha256()
     with open(apkg_path, "rb") as package:
-        for chunk in iter(lambda: package.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+        return hashlib.file_digest(package, "sha256").hexdigest()
 
 
-def _database_check_item(check: dict[str, Any]) -> dict[str, Any]:
+def _database_check_item(check: dict[str, Any]) -> ReportItem:
     if check["success"]:
         counts = check["tables"]
-        return _item(
+        return ReportItem(
             "ok",
             "Other decks unchanged",
             f"{counts['cards']['before_count']} cards, {counts['notes']['before_count']} notes, "
             f"and {counts['revlog']['before_count']} review-history rows outside the migrated deck verified unchanged.",
             ["Deck records, note types, fields, templates, and all presets also verified. Media not checked."],
         )
-    return _item(
+    return ReportItem(
         "error",
         "Other decks could not be verified unchanged",
         "Migration stopped. Restore the full collection backup before continuing.",
@@ -612,134 +473,99 @@ def _database_check_item(check: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+def _check_step(step: PlannedMigrationStep, deck_root: str, preset_name: str, apkg_path: str) -> StepReport:
+    try:
+        _validate_step(step, deck_root, apkg_path)
+        return step.handler.check(apkg_path=apkg_path, deck_root=deck_root, preset_name=preset_name)
+    # Nothing has changed in this step yet. Show the reason and stop.
+    except Exception:  # noqa: BLE001
+        return StepReport(success=False, text="The check failed.\n\n" + traceback.format_exc())
+
+
+def _apply_step(
+    step: PlannedMigrationStep, deck_root: str, preset_name: str, apkg_path: str
+) -> tuple[StepReport, dict[str, Any]]:
+    """Apply a step, and check that it did not change anything outside of the deck."""
+    before = snapshot_unrelated_database(mw.col, deck_root)
+    try:
+        report = step.handler.apply(apkg_path=apkg_path, deck_root=deck_root, preset_name=preset_name)
+    # The database check must follow even after a crash.
+    except Exception:  # noqa: BLE001
+        report = StepReport(success=False, text="The migration crashed.\n\n" + traceback.format_exc())
+
+    # Check even failed steps: a partial migration may already have written data.
+    try:
+        database_check = compare_unrelated_database(before, snapshot_unrelated_database(mw.col, deck_root))
+    # A check that cannot run counts as failed.
+    except Exception as exc:  # noqa: BLE001
+        database_check = {"success": False, "tables": {}, "problems": [f"The check failed: {exc}"]}
+    mw.reset()
+    return report, database_check
+
+
 def run_migration() -> None:
     if not _confirm_backup():
-        showInfo("Migration cancelled. No changes were applied.")
         return
-
     deck_root = _select_deck_root()
     if not deck_root:
         return
-
-    preset_name = _resolve_preset(deck_root)
-    if not preset_name:
-        return
-
-    apkg_path = _select_apkg()
-    if not apkg_path:
+    target_path = _select_apkg()
+    if not target_path:
         return
 
     try:
-        route, source_info, target_info = _plan_route(deck_root, apkg_path)
-    # Nothing has changed yet. Show the reason and stop.
+        source, target = decks.read_deck_build(deck_root), decks.read_package_build(target_path)
+        preset_name = decks.preset_of(deck_root)
+    # Any file can be selected. Show the reason and stop.
     except Exception as exc:  # noqa: BLE001
-        showCritical(f"Migration route planning failed:\n\n{exc}")
+        showCritical(f"The deck or package could not be read:\n\n{exc}")
         return
 
-    apkg_paths = _collect_required_apkgs(route, apkg_path, source_info, target_info)
+    route = registry.plan_migration_route(source.build_id or "<unknown>", target.build_id or "<unknown>")
+    apkg_paths = _collect_required_apkgs(route, target_path, source, target)
     if apkg_paths is None:
         showInfo("Migration cancelled. No changes were applied.")
         return
 
-    build_info = registry.read_build_info()
-    title_suffix = f" ({build_info.get('build_id')})" if build_info.get("build_id") else ""
+    for number, step in enumerate(route.steps, 1):
+        apkg_path = apkg_paths[step.to_build]
+        title = f"Anki Hanzi Migration Step {number}/{len(route.steps)}"
+        step_item = ReportItem("ok", f"Step {number}/{len(route.steps)}", _step_text(step), [step.description])
 
-    for index, step in enumerate(route.steps, 1):
-        step_apkg_path = apkg_paths[step.to_build]
-        try:
-            package_digest = _apkg_digest(step_apkg_path)
-            source_problem = _validate_current_step_source(deck_root, step)
-            if source_problem:
-                raise ValueError(source_problem)
-            target_problem = _validate_current_step_target(step_apkg_path, step)
-            if target_problem:
-                raise ValueError(target_problem)
-            preflight = step.handler.prepare_preflight(
-                apkg_path=step_apkg_path,
-                deck_root=deck_root,
-                target_preset_name=preset_name,
-            )
-        # Nothing has changed in this step yet. Show the reason and stop.
-        except Exception as exc:  # noqa: BLE001
-            showCritical(f"Preflight failed before a report could be created:\n\n{exc}")
-            return
-
+        digest = _apkg_digest(apkg_path)
+        check = _check_step(step, deck_root, preset_name, apkg_path)
         dialog = ReportDialog(
-            title=f"Anki Hanzi Migration Step {index}/{len(route.steps)} Preflight" + title_suffix,
-            message="Review this step's preflight report. Apply is enabled only when the step is safe.",
-            items=[_step_context_item(step, index, len(route.steps), step_apkg_path)]
-            + step.handler.preflight_items(preflight["json"]),
-            report_text=preflight["text"] + "\n\n" + _json_text(preflight["json"]),
-            primary_button_label="Apply Step" if preflight["can_apply"] else None,
+            title=f"{title} Check",
+            message="Nothing has been changed yet. Review the report before applying this step.",
+            shell_items=[step_item],
+            report=check,
+            primary_button_label="Apply Step" if check.success else None,
         )
         dialog.exec()
         if not dialog.accepted_for_apply:
             return
-
-        try:
-            source_problem = _validate_current_step_source(deck_root, step)
-            if source_problem:
-                raise ValueError(source_problem)
-            if _apkg_digest(step_apkg_path) != package_digest:
-                raise ValueError(
-                    "The target APKG changed during preflight. Restart migration to review the new package."
-                )
-            database_before = snapshot_unrelated_database(mw.col, deck_root)
-        # Nothing has changed in this step yet. Show the reason and stop.
-        except Exception as exc:  # noqa: BLE001
-            showCritical(f"Migration step did not start:\n\n{exc}")
+        if _apkg_digest(apkg_path) != digest:
+            showCritical("The package changed after the check. Start the migration again.")
             return
 
-        try:
-            result = step.handler.apply(
-                apkg_path=step_apkg_path,
-                deck_root=deck_root,
-                target_preset_name=preset_name,
-            )
-        # The report and the database check below must follow even after a crash.
-        except Exception:  # noqa: BLE001
-            result = {"success": False, "json": None, "text": "Migration crashed:\n\n" + traceback.format_exc()}
-
-        # Check even failed handlers: a partial migration may already have written data.
-        try:
-            database_check = compare_unrelated_database(database_before, snapshot_unrelated_database(mw.col, deck_root))
-        # A check that cannot run counts as failed.
-        except Exception as exc:  # noqa: BLE001
-            database_check = {
-                "success": False,
-                "tables": {},
-                "problems": [f"Database preservation check failed: {exc}"],
-            }
-        step_success = result["success"] and database_check["success"]
-        report_text = ("MIGRATION STEP SUCCEEDED" if step_success else "MIGRATION STEP FAILED") + "\n\n"
-        report_text += result["text"] + "\n\n"
-        report_text += _json_text(
-            {
-                "success": step_success,
-                "database_preservation": database_check,
-                "handler_result": {"success": result["success"], "json": result["json"]},
-            }
-        )
-        _copy_text(report_text)
-
-        result_dialog = ReportDialog(
-            title=f"Anki Hanzi Migration Step {index}/{len(route.steps)} Result" + title_suffix,
+        report, database_check = _apply_step(step, deck_root, preset_name, apkg_path)
+        success = report.success and database_check["success"]
+        report = replace(report, text=f"{report.text}\n\nOther decks:\n{_json_text(database_check)}")
+        _copy_text(report.text)
+        ReportDialog(
+            title=f"{title} Result",
             message=(
-                "Migration step finished. Review the verification report before continuing."
-                if step_success
-                else "Migration step failed verification. Restore the collection backup before continuing."
+                "The step was applied. Review the report before continuing."
+                if success
+                else "The step failed. Restore the collection backup before continuing."
             ),
-            items=[_step_context_item(step, index, len(route.steps), step_apkg_path)]
-            + [_database_check_item(database_check)]
-            + step.handler.result_items(result["json"]),
-            report_text=report_text,
-        )
-        result_dialog.exec()
-        if not step_success:
-            showWarning("Migration stopped because this step did not verify cleanly. Restore the collection backup.")
+            shell_items=[step_item, _database_check_item(database_check)],
+            report=report,
+        ).exec()
+        if not success:
             return
 
-    showInfo("All planned Hanzi migration steps completed successfully.")
+    showInfo("All migration steps were completed.")
 
 
 def show_about() -> None:

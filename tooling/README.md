@@ -22,10 +22,13 @@ The devShell (`nix develop`, or direnv's `use flake`) uses the same dependencies
 These programs are run manually for maintenance, analysis, or upgrades.
 
 - `utilities/diff_apkg.py`: compare two APKG files semantically and write a Markdown diff report.
-- `utilities/anki_hanzi_migrator/`: stateless Anki add-on that plans a BuildID migration route and migrates a selected existing Hanzi deck through step-specific preflight/apply/result phases to a selected target APKG.
-  `collection_guard.py` snapshots and compares the database outside the selected deck tree around each handler's apply phase.
-  The shared UI reports this check independently of the historical handler; no additional handler interface is required.
-  Shared notes and note types, orphaned review history, and all presets are protected too.
+- `utilities/anki_hanzi_migrator/`: stateless Anki add-on that replaces a Hanzi deck by a newer package and keeps the learning progress.
+  The user interface plans the steps and calls each migration only through `migrations/interface.py`, so both can change independently.
+  A migration returns a text and optionally a summary, which the user interface can present as it likes.
+  `migrations/default/` contains everything that is needed to read packages and to transfer and verify the progress.
+  A change that it cannot handle gets its own migration, which usually only defines how old and new notes belong together, such as `migrations/erhua_r5.py`.
+  If the default migration has to change so much that it no longer reads old packages, keep a copy of its directory for them.
+  `collection_guard.py` compares everything outside the migrated deck before and after each step, including shared note types, orphaned reviews, and all presets.
 - `utilities/update_cc_cedict_snapshot.py`: refresh the pinned CC-CEDICT snapshot when an intentional source-data update is needed.
 
 ## Formatting

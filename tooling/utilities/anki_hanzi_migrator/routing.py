@@ -6,14 +6,14 @@ import itertools
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from .handlers.base import MigrationStepHandler
+from .migrations import Migration
 
 
 @dataclass(frozen=True)
 class DefaultStrategy:
     name: str
     description: str
-    handler: MigrationStepHandler
+    handler: Migration
     valid_from: str | None = None
     valid_until: str | None = None
 
@@ -24,7 +24,7 @@ class SpecialTransition:
     description: str
     from_build: str
     to_build: str
-    handler: MigrationStepHandler
+    handler: Migration
 
 
 @dataclass(frozen=True)
@@ -34,7 +34,7 @@ class PlannedMigrationStep:
     kind: str
     name: str
     description: str
-    handler: MigrationStepHandler
+    handler: Migration
 
 
 @dataclass(frozen=True)
