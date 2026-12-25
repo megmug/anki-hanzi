@@ -25,11 +25,12 @@ These programs are run manually for maintenance, analysis, or upgrades.
 - `utilities/anki_hanzi_migrator/`: stateless Anki add-on that replaces a Hanzi deck by a newer package and keeps the learning progress.
   The user interface plans the steps and calls each migration only through `migrations/interface.py`, so both can change independently.
   A migration returns a text and optionally a summary, which the user interface can present as it likes.
-  `migrations/default/` contains everything that is needed to read packages and to transfer and verify the progress.
-  A change that it cannot handle gets its own migration, which usually only defines how old and new notes belong together, such as `migrations/erhua_r5.py`.
-  `route.py` lists these migrations with the commit of their change, and chooses the last release before it and the first one after it as intermediate steps.
+  `migrations/default/` contains everything that is needed to read packages and to transfer and verify the progress of current decks.
+  `route.py` lists the migrations for older decks, each with the commit up to which it applies.
+  `migrations/decks_2026.py` migrates the decks of all releases before December 25, 2026 directly, and only defines how their notes belong to the new ones.
+  When a change needs more than the default migration can do, add such a migration for all decks before it and keep the default one simple.
+  If the default migration has to change so much that it no longer reads old packages, keep a copy of its directory for the older migrations.
   Released commits are known from their Git tags, so fetch the tags before building.
-  If the default migration has to change so much that it no longer reads old packages, keep a copy of its directory for them.
   `collection_guard.py` compares everything outside the migrated deck before and after each step, including shared note types, orphaned reviews, and all presets.
 - `utilities/update_cc_cedict_snapshot.py`: refresh the pinned CC-CEDICT snapshot when an intentional source-data update is needed.
 

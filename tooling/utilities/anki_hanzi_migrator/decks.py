@@ -14,7 +14,7 @@ from typing import Any
 
 from aqt import mw
 
-HANZI_NOTETYPE_PREFIXES = ("汉字 (Hànzì)::", "Basic - New HSK (2025) - ")
+HANZI_NOTETYPE_PREFIX = "汉字 (Hànzì)::"
 
 
 @dataclass(frozen=True)
@@ -55,7 +55,7 @@ def hanzi_deck_roots() -> list[str]:
     hanzi_notetypes = {
         int(notetype.id)
         for notetype in mw.col.models.all_names_and_ids()
-        if notetype.name.startswith(HANZI_NOTETYPE_PREFIXES)
+        if notetype.name.startswith(HANZI_NOTETYPE_PREFIX)
     }
     roots = sorted({deck.name.split("::")[0] for deck in mw.col.decks.all_names_and_ids()})
     return [

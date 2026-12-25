@@ -126,7 +126,7 @@ Install that add-on in Anki when you want to migrate an existing Hanzi deck to t
 2. **Install the migrator add-on**: in Anki, install the generated `.ankiaddon` file.
 3. **Backup your Anki collection**: export a full `.colpkg` from the profile that contains your current deck.
 4. **Run the migrator**: use *Tools → Anki Hanzi Migrator → Migrate Deck...*, select the existing deck root, and choose the target APKG.
-5. **Select the packages**: a migration from an old version can take several steps, each with its own APKG.
+5. **Select the packages**: a migration from a much older version can take several steps, each with its own APKG.
    The add-on links the download page of every release it needs.
 6. **Review each step**: the add-on first checks a step without changing anything, and applies it when you confirm.
 7. **Verify**: check deck name, note types, suspended cards, review counts, and deck preset before syncing.

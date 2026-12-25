@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import traceback
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,7 +12,7 @@ from aqt import mw
 
 from ..interface import ReportItem, StepReport
 from .matching import match_notes
-from .records import KINDS, MigrationError, Record, deck_ids_under, id_list, is_hanzi_notetype, read_deck, read_package
+from .records import KINDS, MigrationError, Record, deck_ids_under, id_list, read_deck, read_package
 from .transfer import (
     delete_reviews,
     import_package,
@@ -47,9 +47,7 @@ def kind_counts(records: list[Record]) -> str:
 def index_by_key(records: Iterable[Record], description: str, problems: list[str]) -> dict[str, Record]:
     by_key: dict[str, Record] = {}
     for record in records:
-        if record.key is None or record.kind is None:
-            problems.append(f"{description} cannot be identified: {record}")
-        elif by_key.setdefault(record.key, record) is not record:
+        if by_key.setdefault(record.key, record) is not record:
             problems.append(f"{description} exists several times: {record}")
     return by_key
 
@@ -60,6 +58,8 @@ class Plan:
     learned: dict[str, Record]
     new: dict[str, Record]
     matches: dict[str, str]
+    # Learned cards that are one card with another learned card in the new package.
+    merged: list[str]
     problems: list[str]
 
     @property
@@ -71,15 +71,30 @@ def notetype_problems(records: list[Record], root: str) -> list[str]:
     problems: list[str] = []
     card_ids = id_list(record.card["id"] for record in records)
     for notetype_id, name in sorted({(record.notetype_id, record.notetype_name) for record in records}):
-        if not is_hanzi_notetype(name):
-            problems.append(f"The deck contains cards of another note type: {name}")
-        elif mw.col.db.scalar(
+        if mw.col.db.scalar(
             "select count(*) from notes left join cards on cards.nid = notes.id "
             f"where notes.mid = ? and (cards.id is null or cards.id not in {card_ids})",
             notetype_id,
         ):
             problems.append(f"The note type {name} is also used outside of {root}")
     return problems
+
+
+def keep_best_progress(learned: dict[str, Record], matches: dict[str, str]) -> tuple[dict[str, str], list[str]]:
+    """If several cards became one, transfer the progress of the one with the longest interval."""
+    old_by_new: dict[str, list[str]] = defaultdict(list)
+    for old, new in matches.items():
+        old_by_new[new].append(old)
+
+    best_matches: dict[str, str] = {}
+    merged: list[str] = []
+    for new, candidates in old_by_new.items():
+        best, *others = sorted(
+            candidates, key=lambda old: (learned[old].card["ivl"], learned[old].card["reps"]), reverse=True
+        )
+        best_matches[best] = new
+        merged += [f"{learned[old]} is replaced by {learned[best]}" for old in others]
+    return best_matches, merged
 
 
 def plan_migration(apkg_path: str, deck_root: str, match: Matcher) -> Plan:
@@ -91,7 +106,7 @@ def plan_migration(apkg_path: str, deck_root: str, match: Matcher) -> Plan:
         problems.append(f"There is another deck named {PACKAGE_ROOT}")
     for description, records in (("deck", old_records), ("package", new_records)):
         builds = Counter(record.build_id for record in records)
-        if len(builds) != 1 or "<missing>" in builds:
+        if len(builds) != 1:
             problems.append(f"The cards of the {description} do not have the same BuildID: {dict(builds)}")
     other_decks = {record.deck_name for record in new_records if record.deck_name.split("::")[0] != PACKAGE_ROOT}
     if other_decks:
@@ -106,14 +121,12 @@ def plan_migration(apkg_path: str, deck_root: str, match: Matcher) -> Plan:
 
     learned = index_by_key((record for record in old_records if record.is_learned), "Learned card", problems)
     new = index_by_key(new_records, "New card", problems)
-    problems.extend(
-        f"New card without NoteID: {record}" for record in new_records if not record.fields.get("NoteID", "").strip()
-    )
     matches = match(learned, new)
     problems.extend(
         f"Learned card is missing in the package: {learned[key]}" for key in learned.keys() - matches.keys()
     )
-    return Plan(old_records, learned, new, matches, problems)
+    best_matches, merged = keep_best_progress(learned, matches)
+    return Plan(old_records, learned, new, best_matches, merged, problems)
 
 
 def replace_deck(apkg_path: str, deck_root: str, plan: Plan) -> dict[str, Record]:
@@ -164,8 +177,12 @@ class DefaultMigration:
         self.match = match
 
     def check(self, *, apkg_path: str, deck_root: str, preset_name: str) -> StepReport:
-        preset_id_by_name(preset_name)
-        plan = plan_migration(apkg_path, deck_root, self.match)
+        try:
+            preset_id_by_name(preset_name)
+            plan = plan_migration(apkg_path, deck_root, self.match)
+        except MigrationError as error:
+            return StepReport(success=False, text=str(error))
+
         changed = plan.changed_matches
         items = [
             ReportItem("ok", "Current deck", f"{deck_root}: {kind_counts(plan.old_records)}, preset {preset_name}"),
@@ -177,6 +194,7 @@ class DefaultMigration:
                 f"{len(changed)} of them with a new NoteID.",
                 examples(changed),
             ),
+            *merge_items(plan.merged),
             ReportItem(
                 "error" if plan.problems else "ok",
                 "Result",
@@ -184,7 +202,7 @@ class DefaultMigration:
                 examples(plan.problems),
             ),
         ]
-        return report(items, success=not plan.problems, details=[*changed, *plan.problems])
+        return report(items, success=not plan.problems, details=[*changed, *plan.merged, *plan.problems])
 
     def apply(self, *, apkg_path: str, deck_root: str, preset_name: str) -> StepReport:
         savepoint = False
@@ -193,7 +211,7 @@ class DefaultMigration:
             plan = plan_migration(apkg_path, deck_root, self.match)
             if plan.problems:
                 raise MigrationError("The migration is not possible:\n" + "\n".join(plan.problems))
-            reviews = {key: read_reviews(record.card["id"]) for key, record in plan.learned.items()}
+            reviews = {key: read_reviews(plan.learned[key].card["id"]) for key in plan.matches}
 
             imported = replace_deck(apkg_path, deck_root, plan)
 
@@ -235,10 +253,18 @@ class DefaultMigration:
                 f"The progress of {len(plan.matches)} cards was transferred, {len(changed)} of them have a new NoteID.",
                 examples(changed),
             ),
+            *merge_items(plan.merged),
             ReportItem("ok", "Review history", f"{sum(map(len, reviews.values()))} reviews were transferred."),
             ReportItem("ok", "New cards", f"{len(plan.new) - len(plan.matches)} cards are new or not learned."),
         ]
-        return report(items, success=not problems, details=[*changed, *problems])
+        return report(items, success=not problems, details=[*changed, *plan.merged, *problems])
+
+
+def merge_items(merged: list[str]) -> list[ReportItem]:
+    if not merged:
+        return []
+    detail = f"{len(merged)} learned cards are now one card with another learned card, whose longer interval is kept."
+    return [ReportItem("warn", "Merged cards", detail, examples(merged))]
 
 
 def report(items: list[ReportItem], *, success: bool, details: list[str]) -> StepReport:

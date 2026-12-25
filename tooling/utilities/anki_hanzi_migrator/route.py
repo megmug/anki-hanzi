@@ -7,11 +7,11 @@ from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 
-from .migrations import DEFAULT, ERHUA_R5, Migration
+from .migrations import DECKS_2026, DEFAULT, Migration
 
-# Changes that the default migration cannot handle, oldest first, with the build that introduced them.
-# A step can only end at a release. If there is none between two changes, one migration has to handle both.
-SPECIAL_MIGRATIONS: tuple[tuple[str, Migration], ...] = (("fd6ecb0", ERHUA_R5),)
+# The migrations for older decks, oldest first. Each one handles all decks from the previous one up to the given build,
+# and migrates them to the first release that contains it. The default migration handles all later decks.
+OLD_MIGRATIONS: tuple[tuple[str, Migration], ...] = (("0c27e4d", DECKS_2026),)
 
 
 @dataclass(frozen=True)
@@ -56,15 +56,11 @@ def plan_route(source: str | None, target: str | None) -> Route:
     releases = [build for build in info.builds if build in info.releases]
     steps: list[Step] = []
     current = source
-    for change, migration in SPECIAL_MIGRATIONS:
+    for change, migration in OLD_MIGRATIONS:
         if not position[source] < position[change] <= position[target]:
             continue
         if position[current] >= position[change]:
-            return Route(problem=f"There is no release right before build {change}, which needs a step of its own.")
-        before = [build for build in releases if position[current] < position[build] < position[change]]
-        if before:
-            steps.append(Step(current, before[-1], DEFAULT))
-            current = before[-1]
+            return Route(problem=f"There is no release right before build {change}, so its migration cannot be used.")
         after = [build for build in releases if position[change] <= position[build] < position[target]]
         steps.append(Step(current, after[0] if after else target, migration))
         current = steps[-1].to_build

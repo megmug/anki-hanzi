@@ -1,4 +1,4 @@
-"""The migration for all packages since June 2026.
+"""The migration for the current packages.
 
 If a new package can no longer be read by this code, keep a copy of this directory for the migrations up to that package.
 """

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
-import html
 import json
 import re
 import sqlite3
@@ -17,6 +15,7 @@ from typing import Any
 from aqt import mw
 
 KINDS = ("Meaning", "Pinyin", "Write")
+NOTETYPE_RE = re.compile(rf"汉字 \(Hànzì\)::(?P<kind>{'|'.join(KINDS)})\b")
 CARD_COLUMNS = (
     *("id", "nid", "did", "ord", "type", "queue", "due", "ivl", "factor", "reps", "lapses", "left"),
     *("odue", "odid", "flags", "data"),
@@ -27,16 +26,15 @@ class MigrationError(Exception):
     """The collection or package is not in the state that the migration expects."""
 
 
-def plain_text(value: str) -> str:
-    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.unescape(value))).strip()
-
-
 @dataclass(frozen=True)
 class Record:
     """A card with its note. Every Hanzi note has exactly one card."""
 
-    kind: str | None
-    fields: dict[str, str]
+    key: str
+    kind: str
+    simplified: str
+    pinyin: str
+    build_id: str
     notetype_id: int
     notetype_name: str
     deck_name: str
@@ -47,27 +45,6 @@ class Record:
         return f"{self.simplified} / {self.pinyin} / {self.kind}"
 
     @property
-    def simplified(self) -> str:
-        return plain_text(self.fields.get("Simplified", ""))
-
-    @property
-    def pinyin(self) -> str:
-        return plain_text(self.fields.get("Pinyin", ""))
-
-    @property
-    def build_id(self) -> str:
-        return self.fields.get("BuildID", "") or "<missing>"
-
-    @property
-    def key(self) -> str | None:
-        note_id = self.fields.get("NoteID", "").strip()
-        if note_id:
-            return note_id
-        if not self.kind or not self.simplified or not self.pinyin:
-            return None
-        return hashlib.sha256(f"{self.kind}\0{self.simplified}\0{self.pinyin.casefold()}".encode()).hexdigest()
-
-    @property
     def is_learned(self) -> bool:
         if self.card["reps"] or self.card["lapses"] or self.card["data"].strip() not in {"", "{}"}:
             return True
@@ -76,20 +53,8 @@ class Record:
         return self.review_count > 0 and not is_suspended_new_card
 
 
-def is_hanzi_notetype(name: str) -> bool:
-    return name.startswith(("汉字 (Hànzì)::", "Basic - New HSK (2025) - "))
-
-
 def id_list(ids: Iterable[int]) -> str:
     return "(" + ",".join(str(int(value)) for value in ids) + ")"
-
-
-def infer_kind(*names: str) -> str | None:
-    for name in names:
-        for kind in KINDS:
-            if re.search(rf"(?<![a-z]){kind.lower()}(?![a-z])", name.lower()):
-                return kind
-    return None
 
 
 def read_records(
@@ -107,20 +72,22 @@ def read_records(
         card = dict(zip(CARD_COLUMNS, card_values))
         if notetype_id is None:
             raise MigrationError(f"Card {card['id']} references the missing note {card['nid']}")
-        notetype = notetypes.get(int(notetype_id))
-        if notetype is None:
-            raise MigrationError(f"Card {card['id']} references the missing note type {notetype_id}")
+        notetype = notetypes[int(notetype_id)]
+        notetype_match = NOTETYPE_RE.match(notetype["name"])
+        fields = dict(zip((field["name"] for field in notetype["flds"]), field_text.split("\x1f")))
+        if notetype_match is None or not fields.get("NoteID"):
+            raise MigrationError(f"Card {card['id']} with the note type {notetype['name']} is not from a Hanzi package")
 
-        templates = notetype["tmpls"]
-        template_name = templates[card["ord"]]["name"] if card["ord"] < len(templates) else ""
-        deck_name = deck_names.get(int(card["did"]), str(card["did"]))
         records.append(
             Record(
-                kind=infer_kind(notetype["name"], template_name, deck_name),
-                fields=dict(zip((field["name"] for field in notetype["flds"]), field_text.split("\x1f"))),
+                key=fields["NoteID"],
+                kind=notetype_match["kind"],
+                simplified=fields["Simplified"],
+                pinyin=fields["Pinyin"],
+                build_id=fields["BuildID"],
                 notetype_id=int(notetype_id),
                 notetype_name=notetype["name"],
-                deck_name=deck_name,
+                deck_name=deck_names.get(int(card["did"]), str(card["did"])),
                 card=card,
                 review_count=int(review_count),
             )
