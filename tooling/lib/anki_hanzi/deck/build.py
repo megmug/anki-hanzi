@@ -28,7 +28,7 @@ from anki_hanzi.enrichment import (
 )
 from anki_hanzi.json_io import write_json
 from anki_hanzi.lexicon import ENRICHED_LEXICON_SCHEMA, LexiconState
-from anki_hanzi.lexicon.cc_cedict import load_cedict_state, load_snapshot_manifest, resolve_source_file
+from anki_hanzi.lexicon.cc_cedict import load_cedict_state
 
 DEFAULT_REPORT_PATH = Path("build_reports/build_report.json")
 DEFAULT_MIGRATOR_ADDON_SOURCE = Path("tooling/utilities/anki_hanzi_migrator")
@@ -161,8 +161,7 @@ def write_package(
 
 
 def build_enriched_state(
-    snapshot_manifest: Path,
-    source_file: Path | None,
+    cedict_file: Path,
     master_db_output: Path | None,
     enriched_db_output: Path | None,
     hsk_data_dir: Path,
@@ -170,16 +169,7 @@ def build_enriched_state(
     yct_data_dir: Path,
     bct_data_dir: Path,
 ) -> EnrichedStateBuildResult:
-    manifest = load_snapshot_manifest(snapshot_manifest)
-    resolved_source_file = resolve_source_file(snapshot_manifest, manifest, source_file)
-    if not resolved_source_file.exists():
-        raise FileNotFoundError(f"missing CC-CEDICT source file: {resolved_source_file}")
-
-    state = load_cedict_state(
-        source_file=resolved_source_file,
-        url=manifest["source_url"],
-        expected_sha256=manifest["sha256"],
-    )
+    state = load_cedict_state(cedict_file)
     state.sort_forms_by_pinyin()
     source_summary = state.summary()
     if master_db_output is not None:
@@ -198,8 +188,6 @@ def build_enriched_state(
     source_report["comment_header_lines"] = len(source_report.pop("comment_header", []))
     source_database_report = {
         "schema": state.schema,
-        "snapshot_manifest": str(snapshot_manifest),
-        "source_file": str(resolved_source_file),
         "source": source_report,
         "summary": source_summary,
     }
@@ -214,8 +202,7 @@ def build_enriched_state(
 
 
 def build_package(
-    snapshot_manifest: Path,
-    source_file: Path | None,
+    cedict_file: Path,
     master_db_output: Path | None,
     enriched_db_output: Path | None,
     hsk_data_dir: Path,
@@ -233,8 +220,7 @@ def build_package(
     config = load_deck_config(deck_config_path)
     with temporary_build_workspace() as workspace:
         enriched_state_result = build_enriched_state(
-            snapshot_manifest=snapshot_manifest,
-            source_file=source_file,
+            cedict_file=cedict_file,
             master_db_output=master_db_output,
             enriched_db_output=enriched_db_output,
             hsk_data_dir=hsk_data_dir,

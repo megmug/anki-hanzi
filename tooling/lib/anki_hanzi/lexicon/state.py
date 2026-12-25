@@ -23,16 +23,12 @@ def normalized_tags(values: list[str]) -> list[str]:
 @dataclass(frozen=True)
 class LexiconSource:
     name: str
-    url: str
-    sha256: str
     path: Path
     comment_header: tuple[str, ...] = ()
 
     def to_master_json(self) -> dict[str, Any]:
         return {
             "name": self.name,
-            "url": self.url,
-            "sha256": self.sha256,
             "path": str(self.path),
             "comment_header": list(self.comment_header),
         }

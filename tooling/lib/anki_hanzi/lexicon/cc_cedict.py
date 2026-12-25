@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from anki_hanzi.lexicon.definitions import split_definition_text
 from anki_hanzi.lexicon.state import LexiconSource, LexiconState, LexiconWord, ParseSummary
@@ -22,14 +19,6 @@ MISSING_IDEOGRAPH_PLACEHOLDERS = frozenset({"□"})
 class SourceEntry:
     traditional: str
     definitions: list[str]
-
-
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def parse_pinyin(value: str) -> str:
@@ -58,8 +47,6 @@ def entry_order_key(simplified: str, entry: SourceEntry) -> tuple[int, bool]:
 def parse_cedict_text(
     text: str,
     *,
-    source_url: str,
-    source_sha256: str,
     source_path: Path,
 ) -> LexiconState:
     comments: list[str] = []
@@ -105,8 +92,6 @@ def parse_cedict_text(
     return LexiconState(
         source=LexiconSource(
             name="CC-CEDICT",
-            url=source_url,
-            sha256=source_sha256,
             path=source_path,
             comment_header=tuple(comments),
         ),
@@ -120,34 +105,5 @@ def parse_cedict_text(
     )
 
 
-def load_snapshot_manifest(path: Path) -> dict[str, Any]:
-    if not path.exists():
-        raise FileNotFoundError(f"missing snapshot manifest: {path}")
-
-    manifest = json.loads(path.read_text(encoding="utf-8"))
-    missing_fields = [field for field in ["source_filename", "sha256", "source_url"] if not manifest.get(field)]
-    if missing_fields:
-        raise ValueError(f"snapshot manifest is missing required fields: {', '.join(missing_fields)}")
-    return manifest
-
-
-def resolve_source_file(manifest_path: Path, manifest: dict[str, Any], override: Path | None) -> Path:
-    if override is not None:
-        return override
-    return manifest_path.parent / manifest["source_filename"]
-
-
-def load_cedict_state(source_file: Path, url: str, expected_sha256: str) -> LexiconState:
-    actual_sha256 = sha256_file(source_file)
-    if actual_sha256 != expected_sha256:
-        raise ValueError(
-            f"CC-CEDICT source hash mismatch: expected {expected_sha256}, got {actual_sha256}. "
-            "Update the pin intentionally if this is a new desired snapshot."
-        )
-
-    return parse_cedict_text(
-        source_file.read_text(encoding="utf-8-sig"),
-        source_url=url,
-        source_sha256=actual_sha256,
-        source_path=source_file,
-    )
+def load_cedict_state(path: Path) -> LexiconState:
+    return parse_cedict_text(path.read_text(encoding="utf-8-sig"), source_path=path)

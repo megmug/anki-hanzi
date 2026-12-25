@@ -18,10 +18,10 @@ from anki_hanzi.deck.build import (
 from anki_hanzi.json_io import json_text
 from anki_hanzi.paths import (
     DEFAULT_BCT_DATA_DIR,
+    DEFAULT_CEDICT_FILE,
     DEFAULT_DECK_CONFIG,
     DEFAULT_FREQUENCY_LIST,
     DEFAULT_HSK_DATA_DIR,
-    DEFAULT_SNAPSHOT_MANIFEST,
     DEFAULT_YCT_DATA_DIR,
 )
 
@@ -38,13 +38,7 @@ def parse_zip_datetime(value: str) -> tuple[int, int, int, int, int, int]:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--snapshot-manifest",
-        type=Path,
-        default=DEFAULT_SNAPSHOT_MANIFEST,
-        help="Snapshot manifest with the pinned CC-CEDICT source filename, SHA256, and source URL.",
-    )
-    parser.add_argument("--source-file", type=Path, default=None, help="Optional pinned CC-CEDICT text file override.")
+    parser.add_argument("--cedict-file", type=Path, default=DEFAULT_CEDICT_FILE, help="CC-CEDICT text file.")
     parser.add_argument("--master-db-output", type=Path, default=None, help="Optional diagnostic master JSON output.")
     parser.add_argument(
         "--enriched-db-output",
@@ -95,8 +89,8 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    if not args.snapshot_manifest.exists():
-        print(f"missing snapshot manifest: {args.snapshot_manifest}")
+    if not args.cedict_file.exists():
+        print(f"missing CC-CEDICT file: {args.cedict_file}")
         return 2
     if not args.hsk_data_dir.exists():
         print(f"missing hanzi HSK data dir: {args.hsk_data_dir}")
@@ -116,8 +110,7 @@ def main() -> int:
         output_apkg = common.OUTPUT_APKG
 
     report = build_package(
-        snapshot_manifest=args.snapshot_manifest,
-        source_file=args.source_file,
+        cedict_file=args.cedict_file,
         master_db_output=args.master_db_output,
         enriched_db_output=args.enriched_db_output,
         hsk_data_dir=args.hsk_data_dir,

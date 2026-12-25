@@ -147,7 +147,6 @@ The writing component uses [HanziWriter](https://github.com/chanind/hanzi-writer
 HanziWriter's character and stroke-order data is derived from [Make Me a Hanzi](https://github.com/skishore/makemeahanzi).
 
 The lexical base data uses a pinned [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cedict) snapshot from MDBG.
-See `deck_inputs/cc-cedict/README.md` for snapshot details.
 
 ## License
 
