@@ -45,38 +45,11 @@ def build_decks(
     ]
 
 
-def resolve_build_id() -> str:
-    env_build_id = os.environ.get("ANKI_HANZI_BUILD_ID", "").strip()
-    if env_build_id:
-        return env_build_id
-    try:
-        return subprocess.check_output(
-            ["git", "rev-parse", "--short=7", "HEAD"],
-            text=True,
-            stderr=subprocess.DEVNULL,
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
-
-
-def resolve_known_build_ids(current_build_id: str) -> list[str]:
-    env_build_ids = os.environ.get("ANKI_HANZI_KNOWN_BUILD_IDS", "").strip()
-    if env_build_ids:
-        build_ids = [item.strip() for item in env_build_ids.replace(",", "\n").splitlines() if item.strip()]
-    else:
-        try:
-            output = subprocess.check_output(
-                ["git", "rev-list", "--first-parent", "--reverse", "--abbrev-commit", "--abbrev=7", "HEAD"],
-                text=True,
-                stderr=subprocess.DEVNULL,
-            )
-            build_ids = [line.strip() for line in output.splitlines() if line.strip()]
-        except (OSError, subprocess.CalledProcessError):
-            build_ids = []
-
-    if current_build_id and current_build_id not in build_ids:
-        build_ids.append(current_build_id)
-    return list(dict.fromkeys(build_ids))
+def git_values(variable: str, *arguments: str) -> list[str]:
+    """Return the output of a Git command, which the Nix build passes in a variable because it runs without Git."""
+    if variable in os.environ:
+        return os.environ[variable].split()
+    return subprocess.check_output(["git", *arguments], text=True).split()
 
 
 def write_package(package: genanki.Package, output_path: Path, timestamp: int) -> None:
@@ -100,13 +73,16 @@ def build_package(config_path: Path, output_dir: Path, timestamp: int) -> dict[s
     if "Write" in entries_by_card_type:
         entries_by_card_type["Write"] = [entry for entry in candidates["Write"] if is_writable_hanzi(entry.simplified)]
 
-    build_id = resolve_build_id()
+    build_id = git_values("ANKI_HANZI_BUILD_ID", "rev-parse", "--short=7", "HEAD")[0]
     output_dir.mkdir(parents=True, exist_ok=True)
     build_migrator_addon(
         source_dir=MIGRATOR_ADDON_SOURCE,
         output_path=output_dir / f"anki-hanzi-migrator-{build_id}.ankiaddon",
         build_id=build_id,
-        known_build_ids=resolve_known_build_ids(build_id),
+        builds=git_values(
+            "ANKI_HANZI_BUILDS", "rev-list", "--first-parent", "--reverse", "--abbrev-commit", "--abbrev=7", "HEAD"
+        ),
+        release_names=git_values("ANKI_HANZI_RELEASES", "tag", "--list", "anki-hanzi-*", "--merged", "HEAD"),
         timestamp=timestamp,
     )
 

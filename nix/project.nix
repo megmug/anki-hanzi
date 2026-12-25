@@ -54,8 +54,8 @@ let
         || pkgs.lib.hasPrefix ".git/objects/" rel
       );
   };
-  knownBuildIdsFile =
-    pkgs.runCommandLocal "anki-hanzi-known-build-ids"
+  buildHistory =
+    pkgs.runCommandLocal "anki-hanzi-build-history"
       {
         nativeBuildInputs = [ pkgs.git ];
         src = gitMetadataSource;
@@ -65,9 +65,12 @@ let
           echo "The migrator requires the complete local Git history, not a shallow clone." >&2
           exit 1
         fi
+        mkdir "$out"
         git -c safe.directory="$src" -C "$src" rev-list \
           --first-parent --reverse --abbrev-commit --abbrev=7 \
-          "${buildRevision}" > "$out"
+          "${buildRevision}" > "$out/builds"
+        git -c safe.directory="$src" -C "$src" tag \
+          --list "anki-hanzi-*" --merged "${buildRevision}" > "$out/releases"
       '';
 
   hanzi-apkg = pkgs.stdenvNoCC.mkDerivation {
@@ -80,7 +83,8 @@ let
       runHook preBuild
 
       export ANKI_HANZI_BUILD_ID="${resolvedBuildId}"
-      export ANKI_HANZI_KNOWN_BUILD_IDS="$(cat ${knownBuildIdsFile})"
+      export ANKI_HANZI_BUILDS="$(cat ${buildHistory}/builds)"
+      export ANKI_HANZI_RELEASES="$(cat ${buildHistory}/releases)"
 
       resources=tooling/lib/anki_hanzi/deck/template_resources
       ln -s ${hanziWriter} "$resources/hanzi-writer"

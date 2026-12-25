@@ -27,6 +27,8 @@ These programs are run manually for maintenance, analysis, or upgrades.
   A migration returns a text and optionally a summary, which the user interface can present as it likes.
   `migrations/default/` contains everything that is needed to read packages and to transfer and verify the progress.
   A change that it cannot handle gets its own migration, which usually only defines how old and new notes belong together, such as `migrations/erhua_r5.py`.
+  `route.py` lists these migrations with the commit of their change, and chooses the last release before it and the first one after it as intermediate steps.
+  Released commits are known from their Git tags, so fetch the tags before building.
   If the default migration has to change so much that it no longer reads old packages, keep a copy of its directory for them.
   `collection_guard.py` compares everything outside the migrated deck before and after each step, including shared note types, orphaned reviews, and all presets.
 - `utilities/update_cc_cedict_snapshot.py`: refresh the pinned CC-CEDICT snapshot when an intentional source-data update is needed.

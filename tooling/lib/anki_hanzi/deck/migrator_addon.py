@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import zipfile
-from collections.abc import Sequence
 from pathlib import Path
 
 from anki_hanzi.deck import common
@@ -31,13 +30,15 @@ def build_migrator_addon(
     source_dir: Path,
     output_path: Path,
     build_id: str,
-    known_build_ids: Sequence[str],
+    builds: list[str],
+    release_names: list[str],
     timestamp: int,
 ) -> None:
     build_info = {
         "build_id": build_id,
-        "known_build_ids": list(dict.fromkeys(known_build_ids)),
-        "schema": "anki-hanzi-migrator-build-info-v1",
+        "builds": builds,
+        # A release is named after the date and hash of its commit.
+        "releases": {name.rsplit("-", 1)[-1]: name for name in release_names},
     }
 
     with zipfile.ZipFile(output_path, "w") as archive:

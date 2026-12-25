@@ -55,7 +55,7 @@ nix build --impure
 
 The Nixpkgs revision is pinned in `flake.lock`.
 The HSK submodule is included automatically by the flake.
-`--impure` lets the build read the checkout's local Git metadata so the migrator retains its complete first-parent BuildID history.
+`--impure` lets the build read the checkout's local Git metadata, because the migrator contains the BuildIDs of all previous commits and the tags of their releases.
 It does not update dependencies or contact Git remotes.
 Use a full Git checkout, not a shallow clone or source archive, and add new source files to Git before building.
 
@@ -126,8 +126,10 @@ Install that add-on in Anki when you want to migrate an existing Hanzi deck to t
 2. **Install the migrator add-on**: in Anki, install the generated `.ankiaddon` file.
 3. **Backup your Anki collection**: export a full `.colpkg` from the profile that contains your current deck.
 4. **Run the migrator**: use *Tools → Anki Hanzi Migrator → Migrate Deck...*, select the existing deck root, and choose the target APKG.
-5. **Review the route and preflight**: select any intermediate APKGs requested by the route planner, then review each preflight dialog before applying the step.
-6. **Verify**: check deck name, note types, suspended cards, review counts, and deck preset before syncing.
+5. **Select the packages**: a migration from an old version can take several steps, each with its own APKG.
+   The add-on links the download page of every release it needs.
+6. **Review each step**: the add-on first checks a step without changing anything, and applies it when you confirm.
+7. **Verify**: check deck name, note types, suspended cards, review counts, and deck preset before syncing.
 
 The migrator add-on:
 - snapshots scheduler state + review history from your old deck,

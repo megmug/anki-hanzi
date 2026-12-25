@@ -28,13 +28,16 @@ from aqt.qt import (
     QVBoxLayout,
     QWidget,
 )
-from aqt.utils import showCritical, showInfo, showWarning
+from aqt.utils import openLink, showCritical, showInfo, showWarning
 
-from . import decks, registry
+from . import decks
 from .collection_guard import compare_unrelated_database, snapshot_unrelated_database
 from .decks import Build
 from .migrations import ReportItem, StepReport
-from .routing import MigrationRoute, PlannedMigrationStep
+from .route import Route, Step, build_info, plan_route
+
+RELEASE_URL = "https://github.com/megmug/anki-hanzi/releases/tag/"
+FRAME_STYLE = "QFrame { border: 1px solid #d0d0d0; border-radius: 6px; padding: 8px; } QLabel { border: none; }"
 
 
 def _json_text(data: Any) -> str:
@@ -65,9 +68,7 @@ def _badge_html(status: str) -> str:
 
 def _item_widget(item: ReportItem) -> QWidget:
     frame = QFrame()
-    frame.setStyleSheet(
-        "QFrame { border: 1px solid #d0d0d0; border-radius: 6px; padding: 8px; } QLabel { border: none; }"
-    )
+    frame.setStyleSheet(FRAME_STYLE)
     layout = QHBoxLayout(frame)
     badge = QLabel(_badge_html(item.status))
     badge.setMinimumWidth(44)
@@ -80,7 +81,7 @@ def _item_widget(item: ReportItem) -> QWidget:
     body.setText(
         f"<div><b>{html.escape(item.title)}</b><br><span>{html.escape(item.detail)}</span>{details_html}</div>"
     )
-    layout.addWidget(body)
+    layout.addWidget(body, 1)
     return frame
 
 
@@ -241,207 +242,86 @@ def _confirm_backup() -> bool:
     return result == QMessageBox.StandardButton.Ok
 
 
-def _required_intermediate_builds(route: MigrationRoute) -> list[str]:
-    required = []
-    for step in route.steps:
-        if step.to_build == route.target_build:
-            continue
-        if step.to_build not in required:
-            required.append(step.to_build)
-    return required
-
-
-def _required_apkg_builds(route: MigrationRoute) -> list[str]:
-    required = []
-    for step in route.steps:
-        if step.to_build not in required:
-            required.append(step.to_build)
-    return required
-
-
-def _missing_intermediate_builds(route: MigrationRoute, apkg_paths: dict[str, str] | None) -> list[str]:
-    selected = apkg_paths or {}
-    return [build_id for build_id in _required_intermediate_builds(route) if build_id not in selected]
-
-
-def _missing_apkg_builds(route: MigrationRoute, apkg_paths: dict[str, str] | None) -> list[str]:
-    selected = apkg_paths or {}
-    return [build_id for build_id in _required_apkg_builds(route) if build_id not in selected]
-
-
-def _route_report_text(route: MigrationRoute, source: Build, target: Build) -> str:
-    lines = [
-        f"Current deck: {source}",
-        f"Target package: {target}",
-        *(f"Problem: {problem}" for problem in route.problems),
-        *(f"Step {number}: {_step_text(step)}" for number, step in enumerate(route.steps, 1)),
-    ]
-    return "\n".join(lines)
-
-
-def _step_text(step: PlannedMigrationStep) -> str:
-    return f"{step.from_build} -> {step.to_build}, {step.name}"
-
-
-def _route_overview_items(route: MigrationRoute, source: Build, target: Build) -> list[ReportItem]:
-    items = [
-        ReportItem("ok" if source.build_id else "error", "Current deck", str(source)),
-        ReportItem(
-            "ok" if target.build_id and not route.target_is_unknown_future else "warn",
-            "Target package",
-            str(target),
-            ["This package is newer than the add-on."] if route.target_is_unknown_future else [],
-        ),
-    ]
-    if route.problems:
-        items.append(ReportItem("error", "Migration route", "The migration is not possible.", list(route.problems)))
+def _route_items(route: Route, source: Build, target: Build) -> list[ReportItem]:
+    items = [ReportItem("ok", "Current deck", str(source)), ReportItem("ok", "Target package", str(target))]
+    if route.problem:
+        items.append(ReportItem("error", "Migration not possible", route.problem))
     else:
         items.append(
-            ReportItem(
-                "ok", "Migration route", f"{len(route.steps)} step(s)", [_step_text(step) for step in route.steps]
-            )
+            ReportItem("ok", "Migration steps", f"{len(route.steps)} step(s)", [str(step) for step in route.steps])
         )
     return items
 
 
-class PackageRequirementsDialog(QDialog):
-    def __init__(
-        self,
-        *,
-        route: MigrationRoute,
-        source: Build,
-        target: Build,
-        apkg_paths: dict[str, str],
-    ) -> None:
+class PackagesDialog(QDialog):
+    """Show the steps of the migration, and ask for the package of each step."""
+
+    def __init__(self, route: Route, source: Build, target: Build, target_path: str) -> None:
         super().__init__(_top_level_window())
         self.setWindowTitle("Anki Hanzi Migration Packages")
-        self.setMinimumSize(860, 620)
-        self._route = route
-        self._report_text = _route_report_text(route, source, target)
-        self._apkg_paths = dict(apkg_paths)
-        self._accepted_for_apply = False
+        self.setMinimumSize(860, 520)
+        self.paths = {target.build_id: target_path}
+        self._builds = [step.to_build for step in route.steps]
         self._status_labels: dict[str, QLabel] = {}
         self._path_labels: dict[str, QLabel] = {}
-        self._continue_button: QPushButton | None = None
 
         layout = QVBoxLayout(self)
-        message = QLabel(
-            "Review the planned route and select every APKG required by the migration before any preflight runs."
-        )
-        message.setWordWrap(True)
-        layout.addWidget(message)
-
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         content = QWidget()
         content_layout = QVBoxLayout(content)
-        for item in _route_overview_items(route, source, target):
+        for item in _route_items(route, source, target):
             content_layout.addWidget(_item_widget(item))
-
-        package_title = QLabel("<b>Required APKG packages</b>")
-        content_layout.addWidget(package_title)
-        for build_id in _required_apkg_builds(route):
+        if self._builds:
+            content_layout.addWidget(QLabel("<b>Required packages</b>"))
+        for build_id in self._builds:
             content_layout.addWidget(self._package_row(build_id))
         content_layout.addStretch(1)
         scroll.setWidget(content)
         layout.addWidget(scroll)
 
-        buttons = QDialogButtonBox()
-        copy_report = QPushButton("Copy Report")
-        show_report = QPushButton("View Report...")
-        buttons.addButton(copy_report, QDialogButtonBox.ButtonRole.ActionRole)
-        buttons.addButton(show_report, QDialogButtonBox.ButtonRole.ActionRole)
-        if route.can_apply:
-            self._continue_button = QPushButton("Continue")
-            buttons.addButton(self._continue_button, QDialogButtonBox.ButtonRole.AcceptRole)
-            self._continue_button.clicked.connect(self._continue)
-            close_button = buttons.addButton(QDialogButtonBox.StandardButton.Cancel)
-        else:
-            close_button = buttons.addButton(QDialogButtonBox.StandardButton.Ok)
-        close_button.clicked.connect(self.reject)
-        copy_report.clicked.connect(lambda: _copy_text(self._report_text))
-        show_report.clicked.connect(self._show_report)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
+        self._continue_button = buttons.addButton("Continue", QDialogButtonBox.ButtonRole.AcceptRole)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
-        self._refresh_rows()
-
-    @property
-    def accepted_for_apply(self) -> bool:
-        return self._accepted_for_apply
-
-    @property
-    def apkg_paths(self) -> dict[str, str]:
-        return dict(self._apkg_paths)
+        self._refresh()
 
     def _package_row(self, build_id: str) -> QWidget:
         frame = QFrame()
-        frame.setStyleSheet(
-            "QFrame { border: 1px solid #d0d0d0; border-radius: 6px; padding: 8px; } QLabel { border: none; }"
-        )
+        frame.setStyleSheet(FRAME_STYLE)
         layout = QHBoxLayout(frame)
+        self._status_labels[build_id] = QLabel()
+        layout.addWidget(self._status_labels[build_id])
+        layout.addWidget(QLabel(f"<b>{html.escape(build_id)}</b>"))
+        self._path_labels[build_id] = QLabel()
+        layout.addWidget(self._path_labels[build_id], 1)
 
-        status = QLabel()
-        status.setMinimumWidth(72)
-        layout.addWidget(status)
-        self._status_labels[build_id] = status
-
-        role = "Final target" if build_id == self._route.target_build else "Intermediate target"
-        build = QLabel(f"<b>{html.escape(build_id)}</b><br>{role}")
-        build.setMinimumWidth(180)
-        layout.addWidget(build)
-
-        path_label = QLabel()
-        path_label.setWordWrap(True)
-        layout.addWidget(path_label, 1)
-        self._path_labels[build_id] = path_label
-
-        browse = QPushButton("Browse...")
-        browse.clicked.connect(lambda _checked=False, selected_build=build_id: self._browse(selected_build))
-        layout.addWidget(browse)
+        release = build_info().releases.get(build_id)
+        if release:
+            download = QPushButton("Open Download Page")
+            download.clicked.connect(lambda: openLink(RELEASE_URL + release))
+            layout.addWidget(download)
+        select = QPushButton("Select File...")
+        select.clicked.connect(lambda: self._select(build_id))
+        layout.addWidget(select)
         return frame
 
-    def _browse(self, build_id: str) -> None:
+    def _select(self, build_id: str) -> None:
         path = _browse_apkg_for_build(build_id)
-        if path is None:
-            return
-        self._apkg_paths[build_id] = path
-        self._refresh_rows()
+        if path is not None:
+            self.paths[build_id] = path
+            self._refresh()
 
-    def _refresh_rows(self) -> None:
-        for build_id in _required_apkg_builds(self._route):
-            path = self._apkg_paths.get(build_id)
+    def _refresh(self) -> None:
+        for build_id in self._builds:
+            path = self.paths.get(build_id)
             self._status_labels[build_id].setText(_badge_html("ok" if path else "warn"))
-            self._path_labels[build_id].setText(html.escape(str(Path(path).name if path else "No APKG selected yet.")))
-        if self._continue_button is not None:
-            self._continue_button.setEnabled(not _missing_apkg_builds(self._route, self._apkg_paths))
-
-    def _show_report(self) -> None:
-        dialog = RawReportDialog(title=f"{self.windowTitle()} Report", report_text=self._report_text)
-        dialog.exec()
-
-    def _continue(self) -> None:
-        if _missing_apkg_builds(self._route, self._apkg_paths):
-            showWarning("Select every required APKG before continuing.")
-            return
-        self._accepted_for_apply = True
-        self.accept()
+            self._path_labels[build_id].setText(html.escape(Path(path).name) if path else "No file selected yet.")
+        self._continue_button.setEnabled(bool(self._builds) and all(build in self.paths for build in self._builds))
 
 
-def _collect_required_apkgs(
-    route: MigrationRoute, final_apkg_path: str, source: Build, target: Build
-) -> dict[str, str] | None:
-    dialog = PackageRequirementsDialog(
-        route=route,
-        source=source,
-        target=target,
-        apkg_paths={route.target_build: final_apkg_path},
-    )
-    dialog.exec()
-    if not dialog.accepted_for_apply:
-        return None
-    return dialog.apkg_paths
-
-
-def _validate_step(step: PlannedMigrationStep, deck_root: str, apkg_path: str) -> None:
+def _validate_step(step: Step, deck_root: str, apkg_path: str) -> None:
     deck_build = decks.read_deck_build(deck_root)
     if deck_build.build_id != step.from_build:
         raise ValueError(f"The current deck has {deck_build}, but this step requires build {step.from_build}.")
@@ -473,22 +353,20 @@ def _database_check_item(check: dict[str, Any]) -> ReportItem:
     )
 
 
-def _check_step(step: PlannedMigrationStep, deck_root: str, preset_name: str, apkg_path: str) -> StepReport:
+def _check_step(step: Step, deck_root: str, preset_name: str, apkg_path: str) -> StepReport:
     try:
         _validate_step(step, deck_root, apkg_path)
-        return step.handler.check(apkg_path=apkg_path, deck_root=deck_root, preset_name=preset_name)
+        return step.migration.check(apkg_path=apkg_path, deck_root=deck_root, preset_name=preset_name)
     # Nothing has changed in this step yet. Show the reason and stop.
     except Exception:  # noqa: BLE001
         return StepReport(success=False, text="The check failed.\n\n" + traceback.format_exc())
 
 
-def _apply_step(
-    step: PlannedMigrationStep, deck_root: str, preset_name: str, apkg_path: str
-) -> tuple[StepReport, dict[str, Any]]:
+def _apply_step(step: Step, deck_root: str, preset_name: str, apkg_path: str) -> tuple[StepReport, dict[str, Any]]:
     """Apply a step, and check that it did not change anything outside of the deck."""
     before = snapshot_unrelated_database(mw.col, deck_root)
     try:
-        report = step.handler.apply(apkg_path=apkg_path, deck_root=deck_root, preset_name=preset_name)
+        report = step.migration.apply(apkg_path=apkg_path, deck_root=deck_root, preset_name=preset_name)
     # The database check must follow even after a crash.
     except Exception:  # noqa: BLE001
         report = StepReport(success=False, text="The migration crashed.\n\n" + traceback.format_exc())
@@ -521,16 +399,15 @@ def run_migration() -> None:
         showCritical(f"The deck or package could not be read:\n\n{exc}")
         return
 
-    route = registry.plan_migration_route(source.build_id or "<unknown>", target.build_id or "<unknown>")
-    apkg_paths = _collect_required_apkgs(route, target_path, source, target)
-    if apkg_paths is None:
-        showInfo("Migration cancelled. No changes were applied.")
+    route = plan_route(source.build_id, target.build_id)
+    packages = PackagesDialog(route, source, target, target_path)
+    if packages.exec() != QDialog.DialogCode.Accepted:
         return
 
     for number, step in enumerate(route.steps, 1):
-        apkg_path = apkg_paths[step.to_build]
+        apkg_path = packages.paths[step.to_build]
         title = f"Anki Hanzi Migration Step {number}/{len(route.steps)}"
-        step_item = ReportItem("ok", f"Step {number}/{len(route.steps)}", _step_text(step), [step.description])
+        step_item = ReportItem("ok", f"Step {number}/{len(route.steps)}", str(step), [step.migration.description])
 
         digest = _apkg_digest(apkg_path)
         check = _check_step(step, deck_root, preset_name, apkg_path)
@@ -569,19 +446,12 @@ def run_migration() -> None:
 
 
 def show_about() -> None:
-    build_info = registry.read_build_info()
-    build_id = build_info.get("build_id") or "unknown"
-    known_build_ids = build_info.get("known_build_ids")
-    known_count = len(known_build_ids) if isinstance(known_build_ids, list) else 0
-    latest_known = known_build_ids[-1] if known_count else "unknown"
-    lines = [
-        "Anki Hanzi Migrator",
-        "",
-        f"Build ID: {build_id}",
-        f"Known migration builds: {known_count}",
-        f"Latest known build: {latest_known}",
-    ]
-    QMessageBox.information(_top_level_window(), "About Anki Hanzi Migrator", "\n".join(lines))
+    info = build_info()
+    QMessageBox.information(
+        _top_level_window(),
+        "About Anki Hanzi Migrator",
+        f"Build: {info.build_id}\nKnown builds: {len(info.builds)}, {len(info.releases)} of them released",
+    )
 
 
 def register_menu_action() -> None:
