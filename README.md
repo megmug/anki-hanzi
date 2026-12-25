@@ -69,7 +69,9 @@ With direnv installed and hooked into your shell, run `direnv allow` once in the
 The committed `.envrc` uses `use flake` to load the devShell automatically.
 The development shell does not need `--impure`; only the deck build reads local Git history.
 
-Before a commit, format and check all code:
+A Git hook formats and checks all code before each commit.
+The development shell enables it the first time it is loaded.
+To run the same checks without a commit, use:
 ```sh
 nix develop --command sh -c "treefmt; ruff check; pyright"
 ```

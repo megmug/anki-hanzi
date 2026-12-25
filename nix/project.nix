@@ -151,5 +151,11 @@ in
       pkgs.ruff
       pkgs.treefmt
     ];
+    # Git never enables the hooks of a repository by itself.
+    shellHook = ''
+      if [ -x .githooks/pre-commit ]; then
+        git config core.hooksPath .githooks
+      fi
+    '';
   };
 }

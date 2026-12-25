@@ -1,0 +1,15 @@
+#!/bin/sh
+# Format and check all code before a commit. The development environment enables this hook.
+
+# Git sets variables such as GIT_INDEX_FILE for hooks, which would confuse the Git commands of Nix.
+unset $(git rev-parse --local-env-vars)
+# Programs with a graphical interface may not know where Nix is.
+PATH="$PATH:/nix/var/nix/profiles/default/bin"
+
+exec nix develop --option warn-dirty false --command sh -c '
+  if ! treefmt --quiet --fail-on-change; then
+    echo "Treefmt could not format all files, or changed some. Review and stage the changes, then commit again." >&2
+    exit 1
+  fi
+  ruff check --quiet && pyright
+'
