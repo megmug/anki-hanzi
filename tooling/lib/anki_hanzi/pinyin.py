@@ -4,20 +4,12 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass
 from typing import Any
 
 from dragonmapper import transcriptions
 
 PINYIN_SEPARATOR_RE = re.compile(r"[\s'’·-]+")
 PINYIN_NUMBERED_TOKEN_RE = re.compile(r"[A-Za-züÜv:]+[1-5]?")
-
-
-@dataclass(frozen=True)
-class CanonicalPinyinReading:
-    spaced: str
-    compact: str
-    lower_compact: str
 
 
 def normalize_single_pinyin(value: Any) -> str:
@@ -65,27 +57,6 @@ def numbered_pinyin_part(value: str) -> str:
     if not value:
         return ""
     return normalize_pinyin_u_variants(numbered_pinyin(value))
-
-
-def canonical_pinyin_readings(value: str) -> list[CanonicalPinyinReading]:
-    readings: list[CanonicalPinyinReading] = []
-    for part in re.split(r"/", value or ""):
-        numbered = numbered_pinyin_part(part)
-        if not numbered:
-            continue
-
-        spaced = PINYIN_SEPARATOR_RE.sub(" ", numbered).strip()
-        spaced = re.sub(r"\s+", " ", spaced)
-        compact = spaced.replace(" ", "")
-        if compact:
-            readings.append(
-                CanonicalPinyinReading(
-                    spaced=spaced,
-                    compact=compact,
-                    lower_compact=compact.lower(),
-                )
-            )
-    return readings
 
 
 def numbered_pinyin_token_strings(value: str) -> list[str]:
@@ -150,57 +121,6 @@ def source_pinyin_in_dictionary_format(source_pinyin: str, dictionary_pinyin: st
         )
 
     return " / ".join(formatted_readings)
-
-
-def pinyin_formatting_key(value: str) -> str:
-    return "/".join(reading.compact for reading in canonical_pinyin_readings(value))
-
-
-def apply_reference_pinyin_case(source_pinyin: str, reference_pinyin: str) -> str:
-    reference_by_key = {
-        reading.lower_compact: reading.compact for reading in canonical_pinyin_readings(reference_pinyin)
-    }
-    cased_tokens: list[str] = []
-
-    for source_part in re.split(r"(/)", source_pinyin or ""):
-        if source_part == "/":
-            cased_tokens.append(source_part)
-            continue
-
-        leading_space = re.match(r"\s*", source_part).group(0)
-        trailing_space = re.search(r"\s*$", source_part).group(0)
-        stripped_source = source_part.strip()
-        if not stripped_source:
-            cased_tokens.append(source_part)
-            continue
-
-        numbered_source = numbered_pinyin_part(stripped_source)
-        source_readings = canonical_pinyin_readings(numbered_source)
-        if not source_readings:
-            cased_tokens.append(source_part)
-            continue
-
-        reference_compact = reference_by_key.get(source_readings[0].lower_compact)
-        if not reference_compact:
-            cased_tokens.append(f"{leading_space}{numbered_source}{trailing_space}")
-            continue
-
-        chars = list(numbered_source)
-        reference_index = 0
-        for index, char in enumerate(chars):
-            if PINYIN_SEPARATOR_RE.fullmatch(char):
-                continue
-            if reference_index >= len(reference_compact):
-                break
-
-            reference_char = reference_compact[reference_index]
-            if char.isalpha() and reference_char.isalpha() and char.lower() == reference_char.lower():
-                chars[index] = char.upper() if reference_char.isupper() else char.lower()
-            reference_index += 1
-
-        cased_tokens.append(f"{leading_space}{''.join(chars)}{trailing_space}")
-
-    return "".join(cased_tokens)
 
 
 def pinyin_reading_in_reference_spacing(reading: str, reference_pinyin: str) -> str:

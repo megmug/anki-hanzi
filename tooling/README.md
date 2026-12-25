@@ -15,7 +15,7 @@ Run builds from the repository root: `--impure` supplies local Git history for t
 The devShell (`nix develop`, or direnv's `use flake`) uses the same dependencies without reading that history.
 
 - `build/generate_hanzi_deck.py`: build the typed lexicon state, generate the APKG, and package the migrator add-on.
-  It writes both and a stage-oriented `build_report.json` with source, enrichment, matching, selection, and HanziWriter summaries to the given output directory.
+  It writes both and a `build_report.json` that summarizes each build stage to the given output directory.
 
 ## Utilities
 
@@ -48,7 +48,9 @@ These modules are imported by build programs and are not direct entry points.
 - `lib/anki_hanzi/deck/template_generation.py`: Meaning, Pinyin, and Write template composition and validation.
 - `lib/anki_hanzi/deck/templates.py`: template resource loading and marker injection.
 - `lib/anki_hanzi/enrichment/`: HSK/xiehanzi, frequency, YCT, BCT, and erhua enrichment stages.
-  HSK and BCT matching use explicit ordered buckets and consumption rules; their terminal unresolved buckets must be empty for the build to succeed.
+  `hsk/rules.py` lists the rules that find the dictionary forms of an HSK entry and decide what the entry adds to them.
+  The first matching rule decides, and entries that no rule matches abort the build.
+  BCT matching uses explicit ordered buckets and consumption rules; its terminal unresolved bucket must be empty for the build to succeed.
 - `lib/anki_hanzi/enrichment/form_order.py`: final order of each word's readings.
   Readings are grouped by HSK, YCT, then BCT level, followed by readings without a course tag and finally proper names (capitalized Pinyin) without one.
   Each group is alphabetical.

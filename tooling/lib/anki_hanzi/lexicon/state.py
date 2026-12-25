@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
 
 from anki_hanzi.lexicon.definitions import (
     DefinitionItem,
@@ -117,7 +116,6 @@ class LexiconWord:
 class LexiconState:
     words: dict[str, LexiconWord]
     parse_summary: ParseSummary
-    hanzi_dropped_duplicates: list[dict[str, Any]] = field(default_factory=list)
 
     def sorted_words(self) -> list[LexiconWord]:
         return [self.words[key] for key in sorted(self.words)]

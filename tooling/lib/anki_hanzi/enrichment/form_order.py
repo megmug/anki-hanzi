@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from anki_hanzi.enrichment.bct import BCT_LEVELS
-from anki_hanzi.enrichment.hsk.source import LEVELS as HSK_LEVELS
+from anki_hanzi.enrichment.hsk import HSK_LEVELS
 from anki_hanzi.enrichment.yct import YCT_LEVELS
 from anki_hanzi.lexicon import LexiconForm, LexiconState
 

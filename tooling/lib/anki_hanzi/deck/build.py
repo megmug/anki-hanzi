@@ -93,7 +93,7 @@ def build_package(config_path: Path, output_dir: Path, timestamp: int) -> dict[s
     state = load_cedict_state(CEDICT_FILE)
     state.sort_forms_by_pinyin()
     source_summary = state.summary()
-    enrichment = enrich_state(state)
+    enrichment_report = enrich_state(state)
 
     candidates, selection_report = build_entries_from_state(state, config.selection)
     entries_by_card_type = {kind: candidates[kind] for kind in config.card_types}
@@ -125,8 +125,7 @@ def build_package(config_path: Path, output_dir: Path, timestamp: int) -> dict[s
     report = build_deck_report(
         DeckBuildReportInput(
             source_summary=source_summary,
-            enrichment_report=enrichment.enrichment_report,
-            matching_report=enrichment.matching_report,
+            enrichment_report=enrichment_report,
             selection_report=selection_report,
             build_id=build_id,
             card_types=config.card_types,
@@ -135,7 +134,6 @@ def build_package(config_path: Path, output_dir: Path, timestamp: int) -> dict[s
             total_cards=sum(len(deck.notes) for deck in decks),
             decks_count=len(decks),
             timestamp=timestamp,
-            dropped_duplicates=state.hanzi_dropped_duplicates,
         )
     )
     write_json(output_dir / "build_report.json", report)
