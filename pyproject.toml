@@ -6,3 +6,7 @@ exclude = [
   "deck_inputs",
   "result",
 ]
+
+[tool.pyright]
+include = ["generator", "migrator", "utilities"]
+pythonVersion = "3.13"

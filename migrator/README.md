@@ -8,6 +8,9 @@ A migration returns a text and optionally a summary, which the user interface ca
 Released commits are known from their Git tags, so fetch the tags before building.
 `collection_guard.py` compares everything outside the migrated deck before and after each step, including shared note types, orphaned reviews, and all presets.
 
+Pyright checks the add-on with the types of the Anki version in `nix/project.nix`.
+After an Anki update, enter the new version there with its hashes, and run Pyright to find functions that changed.
+
 ## Migrations
 
 Each migration has its own directory in `migrations/`, named after the builds of the decks that it handles:

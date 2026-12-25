@@ -70,6 +70,8 @@ def snapshot_unrelated_database(collection: Collection, deck_root: str) -> dict[
         # Presets are shared resources; migration may assign, not modify them.
         "deck_config": (("id",), "1"),
     }
+    if collection.db is None:
+        raise ValueError("No collection is open")
     return {
         table: _table_snapshot(collection.db, table, keys, scope, condition)
         for table, (keys, condition) in tables.items()

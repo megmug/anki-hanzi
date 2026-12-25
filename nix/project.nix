@@ -9,11 +9,43 @@ let
   resolvedBuildId = builtins.substring 0 7 buildRevision;
   pythonBase = pkgs.python313;
 
-  pythonEnv = pythonBase.withPackages (
+  buildDependencies =
     ps: with ps; [
       dragonmapper
       genanki
-    ]
+    ];
+  pythonEnv = pythonBase.withPackages buildDependencies;
+
+  # Pyright reads Anki's functions and types from these packages to check the migrator. Nothing runs them, so the
+  # platform does not matter.
+  ankiVersion = "26.11";
+  ankiWheels = map pkgs.fetchzip [
+    {
+      url = "https://files.pythonhosted.org/packages/cp310/a/anki/anki-${ankiVersion}-cp310-abi3-manylinux_2_35_x86_64.whl";
+      hash = "sha256-gV7J44/n7ly5qcbOkavmIq1PcTpSiiykh5hqtkuDx5g=";
+      extension = "zip";
+      stripRoot = false;
+    }
+    {
+      url = "https://files.pythonhosted.org/packages/py3/a/aqt/aqt-${ankiVersion}-py3-none-any.whl";
+      hash = "sha256-mXntLAppPdTTFh0fHfsLW9XnIM4/BRSQRlXIO4+D4+k=";
+      extension = "zip";
+      stripRoot = false;
+    }
+    {
+      url = "https://files.pythonhosted.org/packages/cp310/p/pyqt6/pyqt6-6.12.2-cp310-abi3-manylinux_2_34_x86_64.whl";
+      hash = "sha256-7l8pWthpOSjZLfDTFNDgXF3abCWBcd7iDLmkwhCA6+g=";
+      extension = "zip";
+      stripRoot = false;
+    }
+  ];
+  ankiTypes = pythonBase.pkgs.toPythonModule (
+    pkgs.runCommandLocal "anki-types-${ankiVersion}" { } ''
+      mkdir -p "$out/${pythonBase.sitePackages}"
+      for wheel in ${toString ankiWheels}; do
+        ln -s "$wheel"/* "$out/${pythonBase.sitePackages}/"
+      done
+    ''
   );
 
   hanziWriter = pkgs.fetchzip {
@@ -111,10 +143,11 @@ in
   package = hanzi-apkg;
   devShell = pkgs.mkShell {
     packages = [
-      pythonEnv
+      (pythonBase.withPackages (ps: buildDependencies ps ++ [ ankiTypes ]))
       pkgs.git
       pkgs.nixfmt
       pkgs.prettier
+      pkgs.pyright
       pkgs.ruff
       pkgs.treefmt
     ];

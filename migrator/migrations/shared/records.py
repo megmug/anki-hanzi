@@ -10,11 +10,14 @@ import re
 import sqlite3
 import tempfile
 import zipfile
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from anki.collection import Collection
+from anki.dbproxy import DBProxy
+from anki.decks import DeckId
 from aqt import mw
 
 KINDS = ("Meaning", "Pinyin", "Write")
@@ -27,6 +30,19 @@ CARD_COLUMNS = (
 
 class MigrationError(Exception):
     """The collection or package is not in the state that the migration expects."""
+
+
+def collection() -> Collection:
+    if mw.col is None:
+        raise MigrationError("No collection is open")
+    return mw.col
+
+
+def database() -> DBProxy:
+    db = collection().db
+    if db is None:
+        raise MigrationError("No collection is open")
+    return db
 
 
 @dataclass(frozen=True)
@@ -63,7 +79,7 @@ def id_list(ids: Iterable[int]) -> str:
 def read_records(
     query: Callable[[str], Iterable[Any]],
     notetypes: dict[int, dict[str, Any]],
-    deck_names: dict[int, str],
+    deck_names: Mapping[DeckId, str],
     condition: str,
 ) -> list[Record]:
     records: list[Record] = []
@@ -90,7 +106,7 @@ def read_records(
                 build_id=fields["BuildID"],
                 notetype_id=int(notetype_id),
                 notetype_name=notetype["name"],
-                deck_name=deck_names.get(int(card["did"]), str(card["did"])),
+                deck_name=deck_names.get(DeckId(card["did"]), str(card["did"])),
                 card=card,
                 review_count=int(review_count),
             )
@@ -98,11 +114,11 @@ def read_records(
     return records
 
 
-def deck_names() -> dict[int, str]:
-    return {int(deck.id): deck.name for deck in mw.col.decks.all_names_and_ids()}
+def deck_names() -> dict[DeckId, str]:
+    return {DeckId(deck.id): deck.name for deck in collection().decks.all_names_and_ids()}
 
 
-def deck_ids_under(root: str) -> list[int]:
+def deck_ids_under(root: str) -> list[DeckId]:
     return [deck_id for deck_id, name in deck_names().items() if name == root or name.startswith(root + "::")]
 
 
@@ -112,8 +128,8 @@ def read_deck(root: str) -> list[Record]:
         raise MigrationError(f"There is no deck named {root!r}")
     # A card in a filtered deck keeps its home deck in odid.
     condition = f"cards.did in {id_list(deck_ids)} or cards.odid in {id_list(deck_ids)}"
-    notetypes = {int(notetype["id"]): notetype for notetype in mw.col.models.all()}
-    return read_records(mw.col.db.all, notetypes, deck_names(), condition)
+    notetypes = {int(notetype["id"]): notetype for notetype in collection().models.all()}
+    return read_records(database().all, notetypes, deck_names(), condition)
 
 
 def read_package(apkg_path: str) -> list[Record]:
@@ -131,7 +147,7 @@ def read_package(apkg_path: str) -> list[Record]:
             return read_records(
                 connection.execute,
                 {int(notetype_id): notetype for notetype_id, notetype in notetypes.items()},
-                {int(deck_id): deck["name"] for deck_id, deck in decks.items()},
+                {DeckId(int(deck_id)): deck["name"] for deck_id, deck in decks.items()},
                 "true",
             )
         finally:

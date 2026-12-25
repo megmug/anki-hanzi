@@ -21,6 +21,7 @@ from aqt.qt import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
@@ -45,11 +46,9 @@ def _json_text(data: Any) -> str:
 
 
 def _copy_text(text: str) -> None:
-    QApplication.clipboard().setText(text)
-
-
-def _top_level_window():
-    return mw if mw is not None else None
+    clipboard = QApplication.clipboard()
+    if clipboard is not None:
+        clipboard.setText(text)
 
 
 def _badge_html(status: str) -> str:
@@ -93,7 +92,7 @@ def _text_widget(text: str) -> QPlainTextEdit:
 
 class RawReportDialog(QDialog):
     def __init__(self, *, title: str, report_text: str) -> None:
-        super().__init__(_top_level_window())
+        super().__init__(mw)
         self.setWindowTitle(title)
         self.setMinimumSize(760, 560)
         self._report_text = report_text
@@ -101,16 +100,17 @@ class RawReportDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.addWidget(_text_widget(report_text))
 
-        buttons = QDialogButtonBox()
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         copy_report = QPushButton("Copy Report")
         buttons.addButton(copy_report, QDialogButtonBox.ButtonRole.ActionRole)
-        close_button = buttons.addButton(QDialogButtonBox.StandardButton.Close)
         copy_report.clicked.connect(lambda: _copy_text(self._report_text))
-        close_button.clicked.connect(self.accept)
+        buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
 
 class ReportDialog(QDialog):
+    """Show a report. The dialog is only accepted with the primary button."""
+
     def __init__(
         self,
         *,
@@ -120,10 +120,9 @@ class ReportDialog(QDialog):
         report: StepReport,
         primary_button_label: str | None = None,
     ) -> None:
-        super().__init__(_top_level_window())
+        super().__init__(mw)
         self.setWindowTitle(title)
         self.setMinimumSize(760, 560)
-        self._accepted_for_apply = False
         self._report_text = report.text
 
         layout = QVBoxLayout(self)
@@ -144,32 +143,21 @@ class ReportDialog(QDialog):
         scroll.setWidget(content)
         layout.addWidget(scroll)
 
-        buttons = QDialogButtonBox()
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Cancel if primary_button_label else QDialogButtonBox.StandardButton.Close
+        )
         copy_report = QPushButton("Copy Report")
         show_report = QPushButton("View Report...")
         buttons.addButton(copy_report, QDialogButtonBox.ButtonRole.ActionRole)
         buttons.addButton(show_report, QDialogButtonBox.ButtonRole.ActionRole)
 
         if primary_button_label:
-            apply_button = QPushButton(primary_button_label)
-            buttons.addButton(apply_button, QDialogButtonBox.ButtonRole.AcceptRole)
-            apply_button.clicked.connect(self._apply)
-            close_button = buttons.addButton(QDialogButtonBox.StandardButton.Cancel)
-        else:
-            close_button = buttons.addButton(QDialogButtonBox.StandardButton.Ok)
-
-        close_button.clicked.connect(self.reject)
+            buttons.addButton(primary_button_label, QDialogButtonBox.ButtonRole.AcceptRole)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
         copy_report.clicked.connect(lambda: _copy_text(self._report_text))
         show_report.clicked.connect(self._show_report)
         layout.addWidget(buttons)
-
-    @property
-    def accepted_for_apply(self) -> bool:
-        return self._accepted_for_apply
-
-    def _apply(self) -> None:
-        self._accepted_for_apply = True
-        self.accept()
 
     def _show_report(self) -> None:
         dialog = RawReportDialog(title=f"{self.windowTitle()} Report", report_text=self._report_text)
@@ -183,13 +171,13 @@ def _select_deck_root() -> str | None:
         return None
 
     labels = [f"{root} ({decks.read_deck_build(root)})" for root in roots]
-    label, ok = QInputDialog.getItem(_top_level_window(), "Select Hanzi Deck", "Deck to migrate:", labels, 0, False)
+    label, ok = QInputDialog.getItem(mw, "Select Hanzi Deck", "Deck to migrate:", labels, 0, False)
     return roots[labels.index(label)] if ok and label else None
 
 
 def _select_apkg() -> str | None:
     QMessageBox.information(
-        _top_level_window(),
+        mw,
         "Select Target APKG",
         (
             "Select the Anki Hanzi APKG you want to migrate to.\n\n"
@@ -197,7 +185,7 @@ def _select_apkg() -> str | None:
         ),
     )
     path, _ = QFileDialog.getOpenFileName(
-        _top_level_window(),
+        mw,
         "Select Target Anki Hanzi APKG",
         str(Path.home() / "Downloads"),
         "Anki Packages (*.apkg)",
@@ -208,7 +196,7 @@ def _select_apkg() -> str | None:
 def _browse_apkg_for_build(build_id: str) -> str | None:
     while True:
         path, _ = QFileDialog.getOpenFileName(
-            _top_level_window(),
+            mw,
             f"Select APKG for Build {build_id}",
             str(Path.home() / "Downloads"),
             "Anki Packages (*.apkg)",
@@ -233,7 +221,7 @@ def _confirm_backup() -> bool:
         "Continue only after you have a usable backup."
     )
     result = QMessageBox.warning(
-        _top_level_window(),
+        mw,
         "Confirm Full Collection Backup",
         message,
         QMessageBox.StandardButton.Cancel | QMessageBox.StandardButton.Ok,
@@ -257,7 +245,7 @@ class PackagesDialog(QDialog):
     """Show the steps of the migration, and ask for the package of each step."""
 
     def __init__(self, route: Route, source: Build, target: Build, target_path: str) -> None:
-        super().__init__(_top_level_window())
+        super().__init__(mw)
         self.setWindowTitle("Anki Hanzi Migration Packages")
         self.setMinimumSize(860, 520)
         self.paths = {target.build_id: target_path}
@@ -281,7 +269,8 @@ class PackagesDialog(QDialog):
         layout.addWidget(scroll)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
-        self._continue_button = buttons.addButton("Continue", QDialogButtonBox.ButtonRole.AcceptRole)
+        self._continue_button = QPushButton("Continue")
+        buttons.addButton(self._continue_button, QDialogButtonBox.ButtonRole.AcceptRole)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -364,7 +353,7 @@ def _check_step(step: Step, deck_root: str, preset_name: str, apkg_path: str) ->
 
 def _apply_step(step: Step, deck_root: str, preset_name: str, apkg_path: str) -> tuple[StepReport, dict[str, Any]]:
     """Apply a step, and check that it did not change anything outside of the deck."""
-    before = snapshot_unrelated_database(mw.col, deck_root)
+    before = snapshot_unrelated_database(decks.collection(), deck_root)
     try:
         report = step.migration.apply(apkg_path=apkg_path, deck_root=deck_root, preset_name=preset_name)
     # The database check must follow even after a crash.
@@ -373,7 +362,7 @@ def _apply_step(step: Step, deck_root: str, preset_name: str, apkg_path: str) ->
 
     # Check even failed steps: a partial migration may already have written data.
     try:
-        database_check = compare_unrelated_database(before, snapshot_unrelated_database(mw.col, deck_root))
+        database_check = compare_unrelated_database(before, snapshot_unrelated_database(decks.collection(), deck_root))
     # A check that cannot run counts as failed.
     except Exception as exc:  # noqa: BLE001
         database_check = {"success": False, "tables": {}, "problems": [f"The check failed: {exc}"]}
@@ -418,8 +407,7 @@ def run_migration() -> None:
             report=check,
             primary_button_label="Apply Step" if check.success else None,
         )
-        dialog.exec()
-        if not dialog.accepted_for_apply:
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         if _apkg_digest(apkg_path) != digest:
             showCritical("The package changed after the check. Start the migration again.")
@@ -448,14 +436,15 @@ def run_migration() -> None:
 def show_about() -> None:
     info = build_info()
     QMessageBox.information(
-        _top_level_window(),
+        mw,
         "About Anki Hanzi Migrator",
         f"Build: {info.build_id}\nKnown builds: {len(info.builds)}, {len(info.releases)} of them released",
     )
 
 
 def register_menu_action() -> None:
-    menu = mw.form.menuTools.addMenu("Anki Hanzi Migrator")
+    menu = QMenu("Anki Hanzi Migrator", mw)
+    mw.form.menuTools.addMenu(menu)
 
     migrate_action = QAction("Migrate Deck...", mw)
     migrate_action.triggered.connect(run_migration)

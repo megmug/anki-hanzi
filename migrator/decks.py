@@ -7,14 +7,29 @@ import sqlite3
 import tempfile
 import zipfile
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from anki.collection import Collection
+from anki.dbproxy import DBProxy
 from aqt import mw
 
 HANZI_NOTETYPE_PREFIX = "汉字 (Hànzì)::"
+
+
+def collection() -> Collection:
+    if mw.col is None:
+        raise ValueError("No collection is open.")
+    return mw.col
+
+
+def database() -> DBProxy:
+    db = collection().db
+    if db is None:
+        raise ValueError("No collection is open.")
+    return db
 
 
 @dataclass(frozen=True)
@@ -26,7 +41,7 @@ class Build:
         return f"build {self.build_id or 'unknown'}, {self.cards} cards"
 
 
-def read_build(notetypes: Iterable[dict[str, Any]], notes: Iterable[tuple[int, str]]) -> Build:
+def read_build(notetypes: Iterable[dict[str, Any]], notes: Iterable[Sequence[Any]]) -> Build:
     """Return the BuildID that all notes have in common."""
     position_by_notetype = {
         int(notetype["id"]): field["ord"]
@@ -44,7 +59,7 @@ def read_build(notetypes: Iterable[dict[str, Any]], notes: Iterable[tuple[int, s
 def cards_under(root: str) -> str:
     ids = ",".join(
         str(int(deck.id))
-        for deck in mw.col.decks.all_names_and_ids()
+        for deck in collection().decks.all_names_and_ids()
         if deck.name == root or deck.name.startswith(root + "::")
     )
     # A card in a filtered deck keeps its home deck in odid.
@@ -54,19 +69,21 @@ def cards_under(root: str) -> str:
 def hanzi_deck_roots() -> list[str]:
     hanzi_notetypes = {
         int(notetype.id)
-        for notetype in mw.col.models.all_names_and_ids()
+        for notetype in collection().models.all_names_and_ids()
         if notetype.name.startswith(HANZI_NOTETYPE_PREFIX)
     }
-    roots = sorted({deck.name.split("::")[0] for deck in mw.col.decks.all_names_and_ids()})
+    roots = sorted({deck.name.split("::")[0] for deck in collection().decks.all_names_and_ids()})
     return [
         root
         for root in roots
-        if hanzi_notetypes.intersection(mw.col.db.list(f"select distinct notes.mid from {cards_under(root)}"))
+        if hanzi_notetypes.intersection(database().list(f"select distinct notes.mid from {cards_under(root)}"))
     ]
 
 
 def read_deck_build(root: str) -> Build:
-    return read_build(mw.col.models.all(), mw.col.db.all(f"select notes.mid, notes.flds from {cards_under(root)}"))
+    return read_build(
+        collection().models.all(), database().all(f"select notes.mid, notes.flds from {cards_under(root)}")
+    )
 
 
 def read_package_build(path: str) -> Build:
@@ -88,4 +105,7 @@ def read_package_build(path: str) -> Build:
 
 
 def preset_of(root: str) -> str:
-    return mw.col.decks.config_dict_for_deck_id(mw.col.decks.id_for_name(root))["name"]
+    deck_id = collection().decks.id_for_name(root)
+    if deck_id is None:
+        raise ValueError(f"There is no deck named {root}.")
+    return collection().decks.config_dict_for_deck_id(deck_id)["name"]

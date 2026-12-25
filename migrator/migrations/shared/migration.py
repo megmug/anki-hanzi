@@ -7,15 +7,25 @@ from __future__ import annotations
 
 import traceback
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-
-from aqt import mw
+from typing import Any
 
 from ..interface import ReportItem, StepReport
-from .records import KINDS, MigrationError, Record, deck_ids_under, id_list, read_deck, read_package
+from .records import (
+    KINDS,
+    MigrationError,
+    Record,
+    collection,
+    database,
+    deck_ids_under,
+    id_list,
+    read_deck,
+    read_package,
+)
 from .transfer import (
+    deck_id_by_name,
     delete_reviews,
     import_package,
     preset_id_by_name,
@@ -94,7 +104,7 @@ def notetype_problems(records: list[Record], root: str) -> list[str]:
     problems: list[str] = []
     card_ids = id_list(record.card["id"] for record in records)
     for notetype_id, name in sorted({(record.notetype_id, record.notetype_name) for record in records}):
-        if mw.col.db.scalar(
+        if database().scalar(
             "select count(*) from notes left join cards on cards.nid = notes.id "
             f"where notes.mid = ? and (cards.id is null or cards.id not in {card_ids})",
             notetype_id,
@@ -164,7 +174,7 @@ def replace_deck(apkg_path: str, deck_root: str, plan: Plan) -> dict[str, Record
     return imported
 
 
-def verify(plan: Plan, deck_root: str, preset_id: int, reviews: dict[str, list[list]]) -> list[str]:
+def verify(plan: Plan, deck_root: str, preset_id: int, reviews: dict[str, list[Sequence[Any]]]) -> list[str]:
     problems: list[str] = []
     final = index_by_key(read_deck(deck_root), "Migrated card", problems)
     if final.keys() != plan.new.keys():
@@ -186,7 +196,10 @@ def verify(plan: Plan, deck_root: str, preset_id: int, reviews: dict[str, list[l
 
     if sum(record.review_count for record in final.values()) != sum(map(len, reviews.values())):
         problems.append("Cards without learning progress have reviews")
-    if any(int(mw.col.decks.get(deck_id)["conf"]) != preset_id for deck_id in deck_ids_under(deck_root)):
+    if any(
+        int(collection().decks.config_dict_for_deck_id(deck_id)["id"]) != preset_id
+        for deck_id in deck_ids_under(deck_root)
+    ):
         problems.append("The deck does not use the selected preset")
     return problems
 
@@ -238,7 +251,7 @@ class DeckMigration:
 
             imported = replace_deck(apkg_path, deck_root, plan)
 
-            mw.col.db.execute("savepoint hanzi_migration")
+            database().execute("savepoint hanzi_migration")
             savepoint = True
             suspend_cards(record.card["id"] for record in imported.values())
             # Anki keeps the reviews of removed cards, and new cards can get the IDs of old ones.
@@ -249,8 +262,8 @@ class DeckMigration:
                 write_reviews(card_id, reviews[old_key])
             set_preset(PACKAGE_ROOT, preset_id)
             if deck_root != PACKAGE_ROOT:
-                mw.col.decks.rename(mw.col.decks.id_for_name(PACKAGE_ROOT), deck_root)
-            mw.col.db.execute("release savepoint hanzi_migration")
+                collection().decks.rename(deck_id_by_name(PACKAGE_ROOT), deck_root)
+            database().execute("release savepoint hanzi_migration")
             savepoint = False
 
             problems = verify(plan, deck_root, preset_id, reviews)
@@ -258,8 +271,8 @@ class DeckMigration:
         except Exception:  # noqa: BLE001
             error = traceback.format_exc()
             if savepoint:
-                mw.col.db.execute("rollback to savepoint hanzi_migration")
-                mw.col.db.execute("release savepoint hanzi_migration")
+                database().execute("rollback to savepoint hanzi_migration")
+                database().execute("release savepoint hanzi_migration")
             return StepReport(success=False, text="The migration failed.\n\n" + error)
 
         changed = plan.changed_matches

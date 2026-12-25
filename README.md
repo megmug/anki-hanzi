@@ -69,7 +69,12 @@ With direnv installed and hooked into your shell, run `direnv allow` once in the
 The committed `.envrc` uses `use flake` to load the devShell automatically.
 The development shell does not need `--impure`; only the deck build reads local Git history.
 
-Run `nix develop --command treefmt` to format all code, with Ruff for Python, nixfmt for Nix, and Prettier for the cards.
+Before a commit, format and check all code:
+```sh
+nix develop --command sh -c "treefmt; ruff check; pyright"
+```
+
+Treefmt uses Ruff for Python, nixfmt for Nix, and Prettier for the cards.
 
 ## Repository Layout
 

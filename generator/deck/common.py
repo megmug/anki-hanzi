@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 import zipfile
+from collections.abc import Sequence
 from typing import Protocol
 
 import genanki
@@ -35,7 +36,7 @@ def create_deck(
     deck_name: str,
     card_type: str,
     model: genanki.Model,
-    entries: list[NoteEntry],
+    entries: Sequence[NoteEntry],
     build_id: str,
 ) -> genanki.Deck:
     deck = genanki.Deck(identity.stable_id(f"deck:{deck_name}"), deck_name)
