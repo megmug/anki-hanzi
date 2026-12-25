@@ -58,13 +58,34 @@ class Plan:
     learned: dict[str, Record]
     new: dict[str, Record]
     matches: dict[str, str]
-    # Learned cards that are one card with another learned card in the new package.
+    # Learned cards whose progress is lost, because the new package does not contain them or merges them with another one.
+    removed: list[str]
     merged: list[str]
     problems: list[str]
 
     @property
     def changed_matches(self) -> list[str]:
         return [f"{self.learned[old]} -> {self.new[new]}" for old, new in sorted(self.matches.items()) if old != new]
+
+    @property
+    def lost_progress_items(self) -> list[ReportItem]:
+        items = [
+            (
+                self.removed,
+                "Removed cards",
+                "learned cards are no longer in the new package. Their progress and reviews are deleted.",
+            ),
+            (
+                self.merged,
+                "Merged cards",
+                "learned cards are now one card with another learned card, whose longer interval is kept.",
+            ),
+        ]
+        return [
+            ReportItem("warn", title, f"{len(cards)} {explanation}", examples(cards))
+            for cards, title, explanation in items
+            if cards
+        ]
 
 
 def notetype_problems(records: list[Record], root: str) -> list[str]:
@@ -122,11 +143,9 @@ def plan_migration(apkg_path: str, deck_root: str, match: Matcher) -> Plan:
     learned = index_by_key((record for record in old_records if record.is_learned), "Learned card", problems)
     new = index_by_key(new_records, "New card", problems)
     matches = match(learned, new)
-    problems.extend(
-        f"Learned card is missing in the package: {learned[key]}" for key in learned.keys() - matches.keys()
-    )
+    removed = sorted(str(learned[key]) for key in learned.keys() - matches.keys())
     best_matches, merged = keep_best_progress(learned, matches)
-    return Plan(old_records, learned, new, best_matches, merged, problems)
+    return Plan(old_records, learned, new, best_matches, removed, merged, problems)
 
 
 def replace_deck(apkg_path: str, deck_root: str, plan: Plan) -> dict[str, Record]:
@@ -185,6 +204,7 @@ class DefaultMigration:
 
         changed = plan.changed_matches
         items = [
+            *plan.lost_progress_items,
             ReportItem("ok", "Current deck", f"{deck_root}: {kind_counts(plan.old_records)}, preset {preset_name}"),
             ReportItem("ok", "New package", f"{Path(apkg_path).name}: {kind_counts(list(plan.new.values()))}"),
             ReportItem(
@@ -194,7 +214,6 @@ class DefaultMigration:
                 f"{len(changed)} of them with a new NoteID.",
                 examples(changed),
             ),
-            *merge_items(plan.merged),
             ReportItem(
                 "error" if plan.problems else "ok",
                 "Result",
@@ -202,7 +221,7 @@ class DefaultMigration:
                 examples(plan.problems),
             ),
         ]
-        return report(items, success=not plan.problems, details=[*changed, *plan.merged, *plan.problems])
+        return report(items, success=not plan.problems, details=[*plan.removed, *plan.merged, *changed, *plan.problems])
 
     def apply(self, *, apkg_path: str, deck_root: str, preset_name: str) -> StepReport:
         savepoint = False
@@ -253,18 +272,11 @@ class DefaultMigration:
                 f"The progress of {len(plan.matches)} cards was transferred, {len(changed)} of them have a new NoteID.",
                 examples(changed),
             ),
-            *merge_items(plan.merged),
+            *plan.lost_progress_items,
             ReportItem("ok", "Review history", f"{sum(map(len, reviews.values()))} reviews were transferred."),
             ReportItem("ok", "New cards", f"{len(plan.new) - len(plan.matches)} cards are new or not learned."),
         ]
-        return report(items, success=not problems, details=[*changed, *plan.merged, *problems])
-
-
-def merge_items(merged: list[str]) -> list[ReportItem]:
-    if not merged:
-        return []
-    detail = f"{len(merged)} learned cards are now one card with another learned card, whose longer interval is kept."
-    return [ReportItem("warn", "Merged cards", detail, examples(merged))]
+        return report(items, success=not problems, details=[*plan.removed, *plan.merged, *changed, *problems])
 
 
 def report(items: list[ReportItem], *, success: bool, details: list[str]) -> StepReport:

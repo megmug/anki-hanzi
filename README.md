@@ -129,6 +129,7 @@ Install that add-on in Anki when you want to migrate an existing Hanzi deck to t
 5. **Select the packages**: a migration from a much older version can take several steps, each with its own APKG.
    The add-on links the download page of every release it needs.
 6. **Review each step**: the add-on first checks a step without changing anything, and applies it when you confirm.
+   Before that, it lists learned cards that the new package no longer contains, because their progress is lost.
 7. **Verify**: check deck name, note types, suspended cards, review counts, and deck preset before syncing.
 
 The migrator add-on:
