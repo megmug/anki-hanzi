@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import re
-from collections import Counter, defaultdict
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from generator.enrichment.model import EnrichmentStageResult
 from generator.lexicon import LexiconState
@@ -14,33 +13,31 @@ from generator.pinyin import strict_numbered_preserve_case
 
 YCT_LEVELS = ("1", "2", "3", "4")
 PINYIN_TOKEN_SEPARATOR_RE = re.compile(r"(^|[\s'’·-])(?P<token>r5|er)(?=$|[\s'’·-])")
-MANUAL_YCT_FORM_MATCHES: dict[tuple[str, str], tuple[str, ...]] = {
-    ("一下儿", "yí xià er"): ("yi1 xia4 r5",),
-    ("玫瑰花", "méi gui huā"): ("mei2 gui1 hua1",),
-    ("起来", "qǐ lái"): ("qi3 lai5",),
-    ("还是", "hái shì"): ("hai2 shi5",),
+MANUAL_YCT_FORM_MATCHES = {
+    ("一下儿", "yí xià er"): "yi1 xia4 r5",
+    ("玫瑰花", "méi gui huā"): "mei2 gui1 hua1",
+    ("起来", "qǐ lái"): "qi3 lai5",
+    ("还是", "hái shì"): "hai2 shi5",
 }
 
 
-def load_yct_entries(yct_data_dir: Path) -> list[dict[str, Any]]:
-    entries: list[dict[str, Any]] = []
+@dataclass(frozen=True)
+class YctEntry:
+    level: str
+    word: str
+    pinyin: str
+
+    def __str__(self) -> str:
+        return f"{self.word} ({self.pinyin}, level {self.level})"
+
+
+def load_yct_entries(yct_data_dir: Path) -> list[YctEntry]:
+    entries: list[YctEntry] = []
     for level in YCT_LEVELS:
-        path = yct_data_dir / f"yct_level_{level}.tsv"
-        with path.open(encoding="utf-8") as handle:
-            for line_number, line in enumerate(handle, start=1):
-                parts = line.rstrip("\n").split("\t")
-                if not parts or not parts[0].strip():
-                    continue
-                entries.append(
-                    {
-                        "level": level,
-                        "word": parts[0].strip(),
-                        "pinyin": parts[1].strip() if len(parts) > 1 else "",
-                        "meaning": parts[2].strip() if len(parts) > 2 else "",
-                        "path": str(path),
-                        "line_number": line_number,
-                    }
-                )
+        for line in (yct_data_dir / f"yct_level_{level}.tsv").read_text(encoding="utf-8").splitlines():
+            word, _, columns = line.partition("\t")
+            if word.strip():
+                entries.append(YctEntry(level, word.strip(), columns.split("\t")[0].strip()))
     return entries
 
 
@@ -60,152 +57,36 @@ def form_pinyin_keys(form: LexiconForm) -> set[str]:
     return {key for reading in readings if (key := yct_pinyin_key(reading))}
 
 
-def manual_yct_forms(
-    simplified: str,
-    entry: dict[str, Any],
-    word_forms: list[LexiconForm],
-) -> tuple[list[LexiconForm], str | None]:
-    target_pinyin_values = MANUAL_YCT_FORM_MATCHES.get((simplified, entry["pinyin"].strip()))
-    if target_pinyin_values is None:
-        return [], None
+def matching_yct_forms(entry: YctEntry, forms: list[LexiconForm]) -> list[LexiconForm]:
+    configured_pinyin = MANUAL_YCT_FORM_MATCHES.get((entry.word, entry.pinyin))
+    source_key = yct_pinyin_key(configured_pinyin or entry.pinyin)
+    if not source_key:
+        return []
 
-    target_keys = {key for value in target_pinyin_values if (key := yct_pinyin_key(value))}
-    matches = [form for form in word_forms if target_keys.intersection(form_pinyin_keys(form))]
-    return matches, "manual_yct_match" if matches else "manual_target_missing"
+    exact_matches = [form for form in forms if source_key in form_pinyin_keys(form)]
+    if exact_matches or configured_pinyin:
+        return exact_matches
 
-
-def matching_yct_forms(word_forms: list[LexiconForm], source_key: str) -> tuple[list[LexiconForm], str]:
-    exact_matches = [form for form in word_forms if source_key in form_pinyin_keys(form)]
-    if exact_matches:
-        return exact_matches, "exact_pinyin"
-
-    source_lower_key = source_key.casefold()
     casefold_matches = [
-        form for form in word_forms if source_lower_key in {key.casefold() for key in form_pinyin_keys(form)}
+        form for form in forms if source_key.casefold() in {key.casefold() for key in form_pinyin_keys(form)}
     ]
-    if len(casefold_matches) == 1:
-        return casefold_matches, "unique_casefold_pinyin"
-    if len(casefold_matches) > 1:
-        return [], "ambiguous_casefold_pinyin"
-    return [], "pinyin_mismatch"
+    return casefold_matches if len(casefold_matches) == 1 else []
 
 
 def apply_yct_enrichment_to_state(state: LexiconState, yct_data_dir: Path) -> EnrichmentStageResult:
     entries = load_yct_entries(yct_data_dir)
-    entries_by_word: dict[str, list[dict[str, Any]]] = defaultdict(list)
-
+    unmatched: list[str] = []
     for entry in entries:
-        word = entry["word"]
-        entries_by_word[word].append(entry)
+        word = state.words.get(entry.word)
+        forms = word.forms_in_order() if word else []
+        matching_forms = matching_yct_forms(entry, forms)
+        for form in matching_forms:
+            form.add_tags([f"yct:{entry.level}"])
+        if not matching_forms:
+            unmatched.append(f"{entry}, CC-CEDICT has {[form.pinyin_reading_string for form in forms]}")
 
-    tagged_words_by_level = {level: 0 for level in YCT_LEVELS}
-    tagged_forms_by_level = {level: 0 for level in YCT_LEVELS}
-    match_methods = Counter()
-    matched_terms: list[str] = []
-    unmatched_terms: list[dict[str, Any]] = []
-    partial_matches: list[dict[str, Any]] = []
-    manual_matches: list[dict[str, Any]] = []
-
-    for simplified, source_entries in sorted(entries_by_word.items()):
-        word = state.words.get(simplified)
-        if word is None:
-            unmatched_terms.append(
-                {
-                    "word": simplified,
-                    "reason": "missing_dictionary_word",
-                    "entries": source_entries,
-                }
-            )
-            continue
-
-        matched_levels: set[str] = set()
-        unmatched_source_entries: list[dict[str, Any]] = []
-        forms = list(word.forms.values())
-
-        for entry in source_entries:
-            source_key = yct_pinyin_key(entry["pinyin"])
-            if not source_key:
-                unmatched_source_entries.append({**entry, "reason": "missing_pinyin"})
-                continue
-
-            tag = f"yct:{entry['level']}"
-            matching_forms, match_method = manual_yct_forms(simplified, entry, forms)
-            if match_method is None:
-                matching_forms, match_method = matching_yct_forms(forms, source_key)
-
-            for form in matching_forms:
-                form.add_tags([tag])
-
-            if matching_forms:
-                matched_levels.add(entry["level"])
-                match_methods[match_method] += 1
-                if match_method == "manual_yct_match":
-                    manual_matches.append(
-                        {
-                            "word": simplified,
-                            "level": entry["level"],
-                            "source_pinyin": entry["pinyin"],
-                            "target_pinyin": [form.pinyin_reading_string for form in matching_forms],
-                        }
-                    )
-            else:
-                unmatched_source_entries.append({**entry, "reason": match_method})
-
-        if matched_levels:
-            matched_terms.append(simplified)
-            for level in sorted(matched_levels, key=int):
-                tagged_words_by_level[level] += 1
-                tagged_forms_by_level[level] += sum(f"yct:{level}" in form.tags for form in forms)
-            if unmatched_source_entries:
-                partial_matches.append(
-                    {
-                        "word": simplified,
-                        "entries": unmatched_source_entries,
-                        "dictionary_pinyin": [form.pinyin_reading_string for form in word.forms_in_order()],
-                    }
-                )
-        else:
-            unmatched_terms.append(
-                {
-                    "word": simplified,
-                    "reason": "pinyin_mismatch",
-                    "entries": unmatched_source_entries,
-                    "dictionary_pinyin": [form.pinyin_reading_string for form in word.forms_in_order()],
-                }
-            )
-
-    duplicate_source_terms = {
-        word: records
-        for word, records in entries_by_word.items()
-        if len({record["level"] for record in records}) != len(records)
-    }
-
-    report = {
-        "stage": "yct_enrichment",
-        "source": str(yct_data_dir),
-        "levels": list(YCT_LEVELS),
-        "source_entries": len(entries),
-        "source_terms": len(entries_by_word),
-        "duplicate_source_terms": len(duplicate_source_terms),
-        "matched_terms": len(matched_terms),
-        "partially_matched_terms": len(partial_matches),
-        "unmatched_terms": len(unmatched_terms),
-        "match_methods": dict(sorted(match_methods.items())),
-        "manual_matches": manual_matches,
-        "tagged_words_by_level": tagged_words_by_level,
-        "tagged_forms_by_level": tagged_forms_by_level,
-        "unmatched_term_samples": unmatched_terms[:25],
-        "partial_match_details": partial_matches,
-    }
     return EnrichmentStageResult(
         name="yct_enrichment",
-        summary={
-            "yct_source_terms": len(entries_by_word),
-            "yct_matched_terms": len(matched_terms),
-            "yct_partially_matched_terms": len(partial_matches),
-            "yct_unmatched_terms": len(unmatched_terms),
-            "yct_tags_by_word": tagged_words_by_level,
-            "yct_tags_by_form": tagged_forms_by_level,
-        },
-        report=report,
+        summary={"yct_entries": len(entries), "yct_unmatched_entries": len(unmatched)},
+        report={"entries": len(entries), "unmatched": unmatched},
     )
