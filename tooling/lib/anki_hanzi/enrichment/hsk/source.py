@@ -9,14 +9,6 @@ from pathlib import Path
 from typing import Any
 
 LEVELS = ["1", "2", "3", "4", "5", "6", "7-9"]
-HANZI_FIELDS = [
-    "Simplified",
-    "Pinyin",
-    "Level",
-    "PoS",
-    "Frequency",
-    "Meaning HTML",
-]
 
 XIEHANZI_TSV_MIN_COLUMNS = 8
 XIEHANZI_SIMPLIFIED_COLUMN = 0

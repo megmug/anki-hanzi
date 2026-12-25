@@ -1,6 +1,3 @@
-  // Local hanzi-writer-data JSON files packaged as Anki media
-  var url_hanzi = "";
-
   function bundleCharDataLoader(char) {
     return new Promise(function (resolve, reject) {
       if (window.hanziWriterData && window.hanziWriterData[char]) {

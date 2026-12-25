@@ -264,7 +264,7 @@ def render_more_info_sidebar() -> str:
     </div>
     <div
       onclick="closeSidebar('more-info-sidebar')"
-      class="close-button close2"
+      class="close-button"
     >
       ✖
     </div>

@@ -12,7 +12,6 @@
   --tone-2: #ff9800;
   --tone-3: #4caf50;
   --tone-4: #2196f3;
-  --tone-5: #607d8b;
   --stroke: #555;
   --outline: #ddd;
   --drawing: #333;
@@ -280,17 +279,6 @@
   border-top: 1px solid var(--surface4);
   padding-top: 16px;
 }
-.pinyin {
-  font-size: 18px;
-}
-.py {
-  font-size: 16px;
-  color: var(--text2);
-}
-.meaning {
-  display: block;
-  text-align: left;
-}
 .tone1 {
   color: var(--tone-1);
 }
@@ -302,17 +290,6 @@
 }
 .tone4 {
   color: var(--tone-4);
-}
-.tone5 {
-  color: #858585;
-}
-.char-sim-1 {
-  margin: 2px;
-  font-size: 30px;
-}
-.char-pin-1 {
-  margin: 2px;
-  line-height: 32px;
 }
 
 .card-tools {
