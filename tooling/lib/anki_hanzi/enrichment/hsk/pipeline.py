@@ -7,12 +7,9 @@ from typing import Any
 
 from anki_hanzi.enrichment.hsk.rules import RULES, HskMatch
 from anki_hanzi.enrichment.hsk.source import HskEntry, load_hsk_entries
-from anki_hanzi.enrichment.model import EnrichmentStageResult
+from anki_hanzi.enrichment.model import MAX_REPORTED_MATCHES, EnrichmentStageResult
 from anki_hanzi.lexicon import LexiconForm, LexiconState, LexiconWord
 from anki_hanzi.pinyin import numbered_pinyin
-
-# The report lists the entries of rules that rarely match, since these are worth checking after updates.
-MAX_REPORTED_ENTRIES = 50
 
 
 def match_entries(state: LexiconState, entries: list[HskEntry]) -> dict[str, list[tuple[HskEntry, HskMatch]]]:
@@ -75,7 +72,7 @@ def apply_hsk_enrichment_to_state(state: LexiconState, hsk_data_dir: Path) -> En
             }
             for entry, match in matches
         ]
-        if len(reported) <= MAX_REPORTED_ENTRIES:
+        if len(reported) <= MAX_REPORTED_MATCHES:
             rare_matches[rule] = reported
 
     return EnrichmentStageResult(

@@ -48,9 +48,8 @@ These modules are imported by build programs and are not direct entry points.
 - `lib/anki_hanzi/deck/template_generation.py`: Meaning, Pinyin, and Write template composition and validation.
 - `lib/anki_hanzi/deck/templates.py`: template resource loading and marker injection.
 - `lib/anki_hanzi/enrichment/`: HSK/xiehanzi, frequency, YCT, BCT, and erhua enrichment stages.
-  `hsk/rules.py` lists the rules that find the dictionary forms of an HSK entry and decide what the entry adds to them.
+  `hsk/rules.py` lists the rules that find the dictionary forms of an HSK entry and decide what the entry adds to them, and `bct/rules.py` those for BCT terms.
   The first matching rule decides, and entries that no rule matches abort the build.
-  BCT matching uses explicit ordered buckets and consumption rules; its terminal unresolved bucket must be empty for the build to succeed.
 - `lib/anki_hanzi/enrichment/form_order.py`: final order of each word's readings.
   Readings are grouped by HSK, YCT, then BCT level, followed by readings without a course tag and finally proper names (capitalized Pinyin) without one.
   Each group is alphabetical.

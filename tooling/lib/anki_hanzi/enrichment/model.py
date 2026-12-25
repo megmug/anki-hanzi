@@ -6,6 +6,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
+# The reports list the matches of rules that rarely apply, since these are worth checking after updates.
+MAX_REPORTED_MATCHES = 50
+
 
 @dataclass(frozen=True)
 class EnrichmentStageResult:
