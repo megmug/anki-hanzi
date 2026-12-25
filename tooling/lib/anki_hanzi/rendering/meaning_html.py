@@ -146,19 +146,19 @@ def render_definition_list_items(simplified: str, form: LexiconForm) -> list[str
 
 def render_meaning_form(word: LexiconWord, form: LexiconForm) -> str:
     simplified = word.simplified
-    primary_pinyin = form.pinyin
-    pinyin = form.pinyin_reading_string
+    # The first reading determines the colors of the characters, also of the ones drawn on Write cards.
+    first_reading = form.pinyin_readings[0]
 
     output = [
         '<div class="char">  ',
-        f'<span id="char-sim-id">{colored_characters(simplified, primary_pinyin)} </span>',
+        f'<span id="char-sim-id">{colored_characters(simplified, first_reading)} </span>',
         " </div>",
     ]
 
     output.extend(
         [
             " ",
-            pinyin_html(pinyin),
+            pinyin_html(form.pinyin_reading_string),
             " <ul>",
         ]
     )
