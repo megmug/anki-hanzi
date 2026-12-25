@@ -8,7 +8,7 @@ from typing import Any
 
 from anki_hanzi.deck import common
 from anki_hanzi.deck.entries import EnrichedWordEntry
-from anki_hanzi.deck.templates import read_hanzi_writer_package_version
+from anki_hanzi.deck.hanzi_writer import read_hanzi_writer_version
 
 
 @dataclass(frozen=True)
@@ -54,8 +54,7 @@ def build_deck_report(data: DeckBuildReportInput) -> dict[str, Any]:
                 "total_cards": data.total_cards,
             },
             "hanzi_writer": {
-                "version": read_hanzi_writer_package_version(),
-                "bundle": str(common.HANZI_WRITER_BUNDLE),
+                "version": read_hanzi_writer_version(),
             },
             "package": {
                 "timestamp": data.timestamp,

@@ -1,0 +1,29 @@
+<div class="study-layout">
+  <div class="study-workspace">
+    <div class="card-prompt">
+      <div id="char_pinyin">{{Pinyin}}</div>
+      <div id="char_sim" class="char-card">{{Simplified}}</div>
+    </div>
+    <div class="card-tools tappable">
+      <button
+        type="button"
+        class="card-tool tappable"
+        id="btnMoreOptions"
+        title="Dictionary links"
+        aria-label="Dictionary links"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true"
+          >more_horiz</span
+        >
+      </button>
+    </div>
+  </div>
+  <div
+    id="char_meaning"
+    class="meaning-card tappable"
+    tabindex="0"
+    aria-label="Definitions"
+  >
+    {{Meaning}}
+  </div>
+</div>

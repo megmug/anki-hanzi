@@ -12,5 +12,6 @@ command = "prettier"
 options = ["--write"]
 includes = [
   "tooling/lib/anki_hanzi/deck/template_resources/**/*.html",
+  "tooling/lib/anki_hanzi/deck/template_resources/**/*.js",
   "tooling/lib/anki_hanzi/deck/template_resources/*.css",
 ]

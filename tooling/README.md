@@ -40,8 +40,8 @@ These programs are run manually for maintenance, analysis, or upgrades.
 
 ## Formatting
 
-Run `nix develop --command treefmt` to format maintained Python and Nix code.
-Treefmt uses Ruff for Python and nixfmt for Nix.
+Run `nix develop --command treefmt` to format all maintained code.
+Treefmt uses Ruff for Python, nixfmt for Nix, and Prettier for the card templates.
 Vendored deck inputs are excluded.
 
 ## Library
@@ -53,10 +53,13 @@ These modules are imported by build programs and are not direct entry points.
 - `lib/anki_hanzi/deck/common.py`: shared paths and genanki deck assembly helpers.
 - `lib/anki_hanzi/deck/config.py`: deck configuration data structures and parser.
 - `lib/anki_hanzi/deck/entries.py`: enriched lexicon state to card-entry selection.
+- `lib/anki_hanzi/deck/models.py`: note types assembled from the template resources.
 - `lib/anki_hanzi/deck/identity.py`: stable deck, note, model, and tag identity helpers.
 - `lib/anki_hanzi/deck/reports.py`: build report assembly.
-- `lib/anki_hanzi/deck/template_generation.py`: Meaning, Pinyin, and Write template composition and validation.
-- `lib/anki_hanzi/deck/templates.py`: template resource loading and marker injection.
+- `lib/anki_hanzi/deck/template_resources/`: the HTML, JavaScript, and CSS of the cards.
+  `cards/` contains the front and back of each card type.
+  Files include others with `<!-- include parts/sidebar.html -->` in HTML and `/* include scripts/sidebar.js */` in scripts.
+  The build generates the included files in `data/`, which contain the card settings, stroke data, and dictionary entries.
 - `lib/anki_hanzi/enrichment/`: HSK/xiehanzi, frequency, YCT, BCT, and erhua enrichment stages.
   `hsk/rules.py` lists the rules that find the dictionary forms of an HSK entry and decide what the entry adds to them, and `bct/rules.py` those for BCT terms.
   The first matching rule decides, and entries that no rule matches abort the build.
@@ -78,7 +81,7 @@ Card templates do not render or play the field.
 
 ## Card Layout
 
-All three card types share the shell, prompts, touch controls, and responsive styling in `lib/anki_hanzi/deck/template_generation.py` and `lib/anki_hanzi/deck/template_resources/`.
+All three card types share the shell, prompts, touch controls, and responsive styling in `lib/anki_hanzi/deck/template_resources/`.
 Definitions scroll independently beside the practice area on wider screens and below it on phones.
 Card data and note identities are independent of this layout.
 
@@ -94,7 +97,7 @@ Hint targets are larger, with a slower stroke animation.
 Resizing the Writer updates existing instances without starting the quiz again.
 
 `scripts/card_lifecycle.js` owns each card's global listeners and delayed callbacks, disposing them when Anki replaces the card or leaves the reviewer.
-The Writer adapter in `write/fragments/runtime/managed_writer.js` also releases quizzes and animations when practice writers or thumbnails are replaced.
+The Writer adapter in `scripts/write/managed_writer.js` also releases quizzes and animations when practice writers or thumbnails are replaced.
 It adapts private hooks of the pinned Hanzi Writer 3.7.3, which has no public disposal API; recheck these hooks on library upgrades.
 
 On AnkiMobile, card height subtracts the native reviewer toolbar insets from the full viewport.

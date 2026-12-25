@@ -8,6 +8,10 @@ from anki_hanzi.deck import common
 from anki_hanzi.deck.entries import EnrichedWordEntry
 
 
+def read_hanzi_writer_version() -> str:
+    return json.loads(common.HANZI_WRITER_PACKAGE_JSON.read_text(encoding="utf-8"))["version"]
+
+
 def _is_hanzi_char(char: str) -> bool:
     code = ord(char)
     return (0x4E00 <= code <= 0x9FFF) or (0x3400 <= code <= 0x4DBF) or (0x20000 <= code <= 0x2EBEF)

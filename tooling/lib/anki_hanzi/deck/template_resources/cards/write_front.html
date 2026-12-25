@@ -1,0 +1,112 @@
+<!-- Only Write opts out of AnkiMobile's tap zones. Native answer controls stay available. -->
+<div class="hanzi-screen tappable">
+  <div class="hanzi-card hanzi-write hanzi-front">
+    <header class="card-heading">
+      <div class="card-type">
+        <span class="material-symbols-outlined" aria-hidden="true">edit</span
+        ><span>Write</span>
+      </div>
+      <div class="card-question">Write the character</div>
+    </header>
+    <script>
+      /* include scripts/card_lifecycle.js */
+    </script>
+    <div class="study-layout writer-layout">
+      <div class="study-workspace">
+        <div class="card-prompt">
+          <div id="char_pinyin">{{Pinyin}}</div>
+          <div id="char_sim" class="char-card">{{Simplified}}</div>
+        </div>
+        <div id="onfinish-character-target-div" class="tappable"></div>
+        <div id="xh-writer-practice-wrap">
+          <div class="writer-canvas-space">
+            <div id="character-target-div" class="tappable"></div>
+            <div
+              id="ch_load_status"
+              role="status"
+              aria-label="Character loading"
+              style="display: none"
+            >
+              &#8226;
+            </div>
+          </div>
+        </div>
+      </div>
+      <div
+        id="char_meaning"
+        class="meaning-card tappable"
+        tabindex="0"
+        aria-label="Definitions"
+      >
+        {{Meaning}}
+      </div>
+      <div id="xh-score-panel" class="xh-score-redacted" aria-live="polite">
+        <div class="xh-score-main">
+          <span class="xh-score-label">Score</span>
+          <span id="xh-score-value">Hidden</span>
+        </div>
+        <div class="xh-score-row">
+          <span class="xh-score-label">Suggestion</span>
+          <span id="xh-score-suggestion">--</span>
+        </div>
+        <div class="xh-score-row">
+          <span class="xh-score-label">Completed</span>
+          <span id="xh-score-strokes">0</span>
+        </div>
+        <div class="xh-score-row">
+          <span class="xh-score-label">Mistakes</span>
+          <span id="xh-score-mistakes">0</span>
+        </div>
+        <div class="xh-score-row">
+          <span class="xh-score-label">Assists</span>
+          <span id="xh-score-assists">0</span>
+        </div>
+      </div>
+      <div class="card-tools tappable">
+        <button
+          type="button"
+          class="card-tool tappable"
+          id="btnHintStroke"
+          title="Hint: next stroke"
+          aria-label="Hint: next stroke"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true"
+            >lightbulb</span
+          >
+        </button>
+        <button
+          type="button"
+          class="card-tool tappable"
+          id="btnMoreOptions"
+          title="Dictionary links"
+          aria-label="Dictionary links"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true"
+            >more_horiz</span
+          >
+        </button>
+      </div>
+    </div>
+    <!-- include parts/sidebar.html -->
+    <script>
+      /* include scripts/write/persistence.js */
+    </script>
+    <script>
+      /* include scripts/write/settings.js */
+    </script>
+    <script>
+      /* include data/dictionary.js */
+      /* include scripts/character_popup.js */
+    </script>
+    <script>
+      /* include scripts/write/hanzi_writer_loader.js */
+      /* include hanzi-writer/dist/hanzi-writer.min.js */
+    </script>
+    <script>
+      /* include data/strokes.js */
+    </script>
+    <script>
+      /* include scripts/write/runtime.js */
+    </script>
+  </div>
+</div>

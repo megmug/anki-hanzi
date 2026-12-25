@@ -12,7 +12,9 @@
 
   function onCleanup(callback) {
     cleanups.add(callback);
-    return function () { cleanups.delete(callback); };
+    return function () {
+      cleanups.delete(callback);
+    };
   }
 
   function listen(target, event, callback, options) {
@@ -39,14 +41,21 @@
     disposed = true;
     timers.forEach(clearTimeout);
     timers.clear();
-    Array.from(cleanups).reverse().forEach(function (cleanup) { cleanup(); });
+    Array.from(cleanups)
+      .reverse()
+      .forEach(function (cleanup) {
+        cleanup();
+      });
     cleanups.clear();
     window.xhActiveQuizScore = null;
   }
 
   window.hanziCardRuntime = {
-    isActive: isActive, onCleanup: onCleanup, listen: listen,
-    timeout: timeout, dispose: dispose,
+    isActive: isActive,
+    onCleanup: onCleanup,
+    listen: listen,
+    timeout: timeout,
+    dispose: dispose,
   };
 
   // Anki can replace the card DOM without navigating or unloading the webview.
@@ -54,21 +63,30 @@
     if (!screen.isConnected) dispose();
   });
   removalObserver.observe(document.body, { childList: true, subtree: true });
-  onCleanup(function () { removalObserver.disconnect(); });
+  onCleanup(function () {
+    removalObserver.disconnect();
+  });
   listen(window, "pagehide", dispose);
 
   // With AnkiMobile's insets, CSS can size the card without reading scroll-dependent geometry.
-  if (getComputedStyle(screen).getPropertyValue("--hanzi-mobile-height").trim()) return;
+  if (getComputedStyle(screen).getPropertyValue("--hanzi-mobile-height").trim())
+    return;
 
   function updateViewport() {
     if (!isActive() || document.hidden) return;
     var viewport = window.visualViewport;
     // Pinch zoom should magnify the card, not cause it to reflow continuously.
     if (viewport && viewport.scale !== 1) return;
-    var height = viewport ? Math.min(window.innerHeight, viewport.height) : window.innerHeight;
+    var height = viewport
+      ? Math.min(window.innerHeight, viewport.height)
+      : window.innerHeight;
     var top = Math.max(0, screen.getBoundingClientRect().top + window.scrollY);
     var available = Math.floor(height - top);
-    if (available > 0 && screen.style.getPropertyValue("--hanzi-viewport-height") !== available + "px") {
+    if (
+      available > 0 &&
+      screen.style.getPropertyValue("--hanzi-viewport-height") !==
+        available + "px"
+    ) {
       screen.style.setProperty("--hanzi-viewport-height", available + "px");
     }
   }
@@ -115,7 +133,8 @@
   }
   updateViewport();
   settleViewport();
-  if (document.fonts) document.fonts.ready.then(function () {
-    if (isActive()) scheduleViewport();
-  });
+  if (document.fonts)
+    document.fonts.ready.then(function () {
+      if (isActive()) scheduleViewport();
+    });
 })();

@@ -19,7 +19,6 @@ from anki_hanzi.deck.hanzi_writer import build_hanzi_writer_data, is_writable_ha
 from anki_hanzi.deck.migrator_addon import build_migrator_addon
 from anki_hanzi.deck.models import create_models
 from anki_hanzi.deck.reports import DeckBuildReportInput, build_deck_report
-from anki_hanzi.deck.template_generation import HanziTemplateGenerator
 from anki_hanzi.enrichment import enrich_state
 from anki_hanzi.json_io import write_json
 from anki_hanzi.lexicon.cc_cedict import load_cedict_state
@@ -88,14 +87,14 @@ def build_package(config_path: Path, output_dir: Path, timestamp: int) -> dict[s
 
     models = create_models(
         config,
-        hanzi_writer_data=build_hanzi_writer_data(entries_by_card_type.get("Write", [])),
-        character_meanings=build_character_meanings(
+        strokes=build_hanzi_writer_data(entries_by_card_type.get("Write", [])),
+        dictionary=build_character_meanings(
             state,
             [entry for entries in entries_by_card_type.values() for entry in entries],
         ),
     )
     decks = build_decks(models, entries_by_card_type, build_id)
-    package = genanki.Package(decks, media_files=HanziTemplateGenerator().static_media())
+    package = genanki.Package(decks, media_files=common.MEDIA_FILES)
     write_package(package, output_dir / f"anki-hanzi-{build_id}.apkg", timestamp)
 
     report = build_deck_report(

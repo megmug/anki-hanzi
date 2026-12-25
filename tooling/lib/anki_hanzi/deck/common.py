@@ -15,8 +15,12 @@ DECK_ROOT = "汉字 (Hànzì)"
 TEMPLATE_RESOURCES_DIR = Path("tooling/lib/anki_hanzi/deck/template_resources")
 # The Nix build downloads these and puts them next to the committed resources.
 HANZI_WRITER_PACKAGE_JSON = TEMPLATE_RESOURCES_DIR / "hanzi-writer/package.json"
-HANZI_WRITER_BUNDLE = TEMPLATE_RESOURCES_DIR / "hanzi-writer/dist/hanzi-writer.min.js"
 HANZI_WRITER_DATA_DIR = TEMPLATE_RESOURCES_DIR / "hanzi-writer-data"
+# The leading underscore keeps Anki from deleting files that only the templates use.
+MEDIA_FILES = [
+    str(TEMPLATE_RESOURCES_DIR / "fonts/_MaterialSymbolsOutlined.woff2"),
+    *map(str, sorted(TEMPLATE_RESOURCES_DIR.glob("files/_*"))),
+]
 
 CARD_TYPES = ["Meaning", "Pinyin", "Write"]
 
