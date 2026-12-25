@@ -40,13 +40,6 @@
     {
       packages = forAllSystems (system: {
         default = projects.${system}.package;
-        with-diagnostics =
-          (import ./nix/project.nix {
-            pkgs = nixpkgs.legacyPackages.${system};
-            inherit buildRevision checkoutRoot;
-            buildTimestamp = self.lastModified;
-            writeDiagnosticDatabases = true;
-          }).package;
       });
       devShells = forAllSystems (system: {
         default = projects.${system}.devShell;

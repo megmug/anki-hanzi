@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
+import io
 import os
 import subprocess
-import tempfile
 import zipfile
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -16,34 +15,17 @@ from anki_hanzi.deck import common
 from anki_hanzi.deck.character_meanings import build_character_meanings
 from anki_hanzi.deck.config import load_deck_config
 from anki_hanzi.deck.entries import EnrichedWordEntry, build_entries_from_state
-from anki_hanzi.deck.hanzi_writer import build_hanzi_writer_bundle, is_writable_hanzi
+from anki_hanzi.deck.hanzi_writer import build_hanzi_writer_data, is_writable_hanzi
 from anki_hanzi.deck.migrator_addon import build_migrator_addon
 from anki_hanzi.deck.models import create_models
 from anki_hanzi.deck.reports import DeckBuildReportInput, build_deck_report
 from anki_hanzi.deck.template_generation import HanziTemplateGenerator
-from anki_hanzi.deck.workspace import temporary_build_workspace
-from anki_hanzi.enrichment import (
-    HANZI_DEDUPE_KEY,
-    enrich_state,
-)
+from anki_hanzi.enrichment import enrich_state
 from anki_hanzi.json_io import write_json
-from anki_hanzi.lexicon import ENRICHED_LEXICON_SCHEMA, LexiconState
 from anki_hanzi.lexicon.cc_cedict import load_cedict_state
+from anki_hanzi.paths import CEDICT_FILE
 
-DEFAULT_REPORT_PATH = Path("build_reports/build_report.json")
-DEFAULT_MIGRATOR_ADDON_SOURCE = Path("tooling/utilities/anki_hanzi_migrator")
-DEFAULT_MIGRATOR_ADDON_OUTPUT = Path("anki-hanzi-migrator.ankiaddon")
-DEFAULT_GENERATED_ZIP_DATETIME = (2026, 5, 20, 6, 39, 48)
-DEFAULT_ZIP_DATETIME = (1980, 1, 1, 0, 0, 0)
-GENERATED_ZIP_MEMBERS = {"collection.anki2", "media"}
-
-
-@dataclass(frozen=True)
-class EnrichedStateBuildResult:
-    state: LexiconState
-    source_database_report: dict[str, Any]
-    enrichment_report: dict[str, Any]
-    matching_report: dict[str, Any]
+MIGRATOR_ADDON_SOURCE = Path("tooling/utilities/anki_hanzi_migrator")
 
 
 def build_decks(
@@ -97,201 +79,64 @@ def resolve_known_build_ids(current_build_id: str) -> list[str]:
     return list(dict.fromkeys(build_ids))
 
 
-def copy_zip_info(reference_info: zipfile.ZipInfo, filename: str | None = None) -> zipfile.ZipInfo:
-    output_info = zipfile.ZipInfo(filename or reference_info.filename, reference_info.date_time)
-    output_info.compress_type = reference_info.compress_type
-    output_info.external_attr = reference_info.external_attr
-    output_info.internal_attr = reference_info.internal_attr
-    output_info.comment = reference_info.comment
-    output_info.extra = reference_info.extra
-    output_info.create_system = reference_info.create_system
-    return output_info
+def write_package(package: genanki.Package, output_path: Path, timestamp: int) -> None:
+    """Write the APKG with the same date for every file, so that a commit always gives the same package."""
+    buffer = io.BytesIO()
+    package.write_to_file(buffer, timestamp=timestamp)
+    with zipfile.ZipFile(buffer) as source, zipfile.ZipFile(output_path, "w") as output:
+        for name in source.namelist():
+            output.writestr(common.dated_zip_info(name, timestamp), source.read(name))
 
 
-def rewrite_zip_datetimes(
-    source: Path,
-    output: Path,
-    *,
-    deterministic: bool,
-    generated_datetime: tuple[int, int, int, int, int, int] | None,
-) -> None:
-    with zipfile.ZipFile(source) as source_zip, zipfile.ZipFile(output, "w") as output_zip:
-        for info in source_zip.infolist():
-            data = source_zip.read(info.filename)
-            output_info = copy_zip_info(info)
-            if deterministic:
-                output_info.date_time = DEFAULT_ZIP_DATETIME
-                output_info.extra = b""
-            if generated_datetime is not None and info.filename in GENERATED_ZIP_MEMBERS:
-                output_info.date_time = generated_datetime
-            output_zip.writestr(output_info, data)
-
-
-def write_package(
-    package: genanki.Package,
-    output_apkg: Path,
-    timestamp: float | None,
-    deterministic_zip: bool,
-    zip_generated_datetime: tuple[int, int, int, int, int, int] | None,
-) -> None:
-    if zip_generated_datetime is None and not deterministic_zip:
-        if timestamp is None:
-            package.write_to_file(str(output_apkg))
-        else:
-            package.write_to_file(str(output_apkg), timestamp=timestamp)
-        return
-
-    with tempfile.NamedTemporaryFile(suffix=".apkg", delete=False) as handle:
-        temporary_path = Path(handle.name)
-
-    try:
-        if timestamp is None:
-            package.write_to_file(str(temporary_path))
-        else:
-            package.write_to_file(str(temporary_path), timestamp=timestamp)
-
-        rewrite_zip_datetimes(
-            source=temporary_path,
-            output=output_apkg,
-            deterministic=deterministic_zip,
-            generated_datetime=zip_generated_datetime,
-        )
-    finally:
-        temporary_path.unlink(missing_ok=True)
-
-
-def build_enriched_state(
-    cedict_file: Path,
-    master_db_output: Path | None,
-    enriched_db_output: Path | None,
-    hsk_data_dir: Path,
-    frequency_list: Path,
-    yct_data_dir: Path,
-    bct_data_dir: Path,
-) -> EnrichedStateBuildResult:
-    state = load_cedict_state(cedict_file)
+def build_package(config_path: Path, output_dir: Path, timestamp: int) -> dict[str, Any]:
+    config = load_deck_config(config_path)
+    state = load_cedict_state(CEDICT_FILE)
     state.sort_forms_by_pinyin()
     source_summary = state.summary()
-    if master_db_output is not None:
-        write_json(master_db_output, state.to_master_json())
+    enrichment = enrich_state(state)
 
-    enrichment_result = enrich_state(
-        master_state=state,
-        input_label=str(master_db_output) if master_db_output is not None else "in-memory cc-cedict master state",
-        output_path=enriched_db_output,
-        hsk_data_dir=hsk_data_dir,
-        frequency_list_path=frequency_list,
-        yct_data_dir=yct_data_dir,
-        bct_data_dir=bct_data_dir,
-    )
-    source_report = state.source.to_master_json()
-    source_report["comment_header_lines"] = len(source_report.pop("comment_header", []))
-    source_database_report = {
-        "schema": state.schema,
-        "source": source_report,
-        "summary": source_summary,
-    }
-    if master_db_output is not None:
-        source_database_report["diagnostic_output"] = str(master_db_output)
-    return EnrichedStateBuildResult(
-        state=state,
-        source_database_report=source_database_report,
-        enrichment_report=enrichment_result.enrichment_report,
-        matching_report=enrichment_result.matching_report,
+    candidates, selection_report = build_entries_from_state(state, config.selection)
+    entries_by_card_type = {kind: candidates[kind] for kind in config.card_types}
+    if "Write" in entries_by_card_type:
+        entries_by_card_type["Write"] = [entry for entry in candidates["Write"] if is_writable_hanzi(entry.simplified)]
+
+    build_id = resolve_build_id()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    build_migrator_addon(
+        source_dir=MIGRATOR_ADDON_SOURCE,
+        output_path=output_dir / f"anki-hanzi-migrator-{build_id}.ankiaddon",
+        build_id=build_id,
+        known_build_ids=resolve_known_build_ids(build_id),
+        timestamp=timestamp,
     )
 
-
-def build_package(
-    cedict_file: Path,
-    master_db_output: Path | None,
-    enriched_db_output: Path | None,
-    hsk_data_dir: Path,
-    frequency_list: Path,
-    yct_data_dir: Path,
-    bct_data_dir: Path,
-    deck_config_path: Path | None,
-    output_apkg: Path,
-    report_path: Path,
-    migrator_addon_output: Path,
-    timestamp: float | None,
-    deterministic_zip: bool,
-    zip_generated_datetime: tuple[int, int, int, int, int, int] | None,
-) -> dict[str, Any]:
-    config = load_deck_config(deck_config_path)
-    with temporary_build_workspace() as workspace:
-        enriched_state_result = build_enriched_state(
-            cedict_file=cedict_file,
-            master_db_output=master_db_output,
-            enriched_db_output=enriched_db_output,
-            hsk_data_dir=hsk_data_dir,
-            frequency_list=frequency_list,
-            yct_data_dir=yct_data_dir,
-            bct_data_dir=bct_data_dir,
-        )
-        state = enriched_state_result.state
-        candidates, selection_report = build_entries_from_state(
-            state,
-            config.selection,
-        )
-        entries_by_card_type = {kind: candidates[kind] for kind in config.card_types}
-        writer_bundle = None
-        if "Write" in entries_by_card_type:
-            entries_by_card_type["Write"] = [
-                entry for entry in candidates["Write"] if is_writable_hanzi(entry.simplified)
-            ]
-            writer_bundle = workspace.hanzi_writer_bundle
-            build_hanzi_writer_bundle(entries_by_card_type["Write"], writer_bundle)
-        build_id = resolve_build_id()
-        known_build_ids = resolve_known_build_ids(build_id)
-        build_migrator_addon(
-            source_dir=DEFAULT_MIGRATOR_ADDON_SOURCE,
-            output_path=migrator_addon_output,
-            build_id=build_id,
-            known_build_ids=known_build_ids,
-            zip_datetime=zip_generated_datetime or DEFAULT_ZIP_DATETIME,
-        )
-
-        character_meanings = build_character_meanings(
+    models = create_models(
+        config,
+        hanzi_writer_data=build_hanzi_writer_data(entries_by_card_type.get("Write", [])),
+        character_meanings=build_character_meanings(
             state,
             [entry for entries in entries_by_card_type.values() for entry in entries],
-        )
-        models = create_models(config, writer_bundle, character_meanings)
-        decks = build_decks(models, entries_by_card_type, build_id)
+        ),
+    )
+    decks = build_decks(models, entries_by_card_type, build_id)
+    package = genanki.Package(decks, media_files=HanziTemplateGenerator().static_media())
+    write_package(package, output_dir / f"anki-hanzi-{build_id}.apkg", timestamp)
 
-        package = genanki.Package(decks, media_files=HanziTemplateGenerator().static_media())
-        write_package(
-            package=package,
-            output_apkg=output_apkg,
+    report = build_deck_report(
+        DeckBuildReportInput(
+            source_summary=source_summary,
+            enrichment_report=enrichment.enrichment_report,
+            matching_report=enrichment.matching_report,
+            selection_report=selection_report,
+            build_id=build_id,
+            card_types=config.card_types,
+            card_settings=config.card_settings,
+            entries_by_card_type=entries_by_card_type,
+            total_cards=sum(len(deck.notes) for deck in decks),
+            decks_count=len(decks),
             timestamp=timestamp,
-            deterministic_zip=deterministic_zip,
-            zip_generated_datetime=zip_generated_datetime,
+            dropped_duplicates=state.hanzi_dropped_duplicates,
         )
-
-        report = build_deck_report(
-            DeckBuildReportInput(
-                output_apkg=output_apkg,
-                report_path=report_path,
-                migrator_addon_output=migrator_addon_output,
-                master_db_output=master_db_output,
-                enriched_db_output=enriched_db_output,
-                source_database_report=enriched_state_result.source_database_report,
-                enrichment_report=enriched_state_result.enrichment_report,
-                matching_report=enriched_state_result.matching_report,
-                selection_report=selection_report,
-                source_schema=ENRICHED_LEXICON_SCHEMA,
-                build_id=build_id,
-                card_types=config.card_types,
-                card_settings=config.card_settings,
-                dedupe_key=HANZI_DEDUPE_KEY,
-                entries_by_card_type=entries_by_card_type,
-                total_cards=sum(len(deck.notes) for deck in decks),
-                decks_count=len(decks),
-                timestamp=timestamp,
-                deterministic_zip=deterministic_zip,
-                default_zip_datetime=DEFAULT_ZIP_DATETIME,
-                zip_generated_datetime=zip_generated_datetime,
-                dropped_duplicates=state.hanzi_dropped_duplicates,
-            )
-        )
-        write_json(report_path, report)
-        return report
+    )
+    write_json(output_dir / "build_report.json", report)
+    return report

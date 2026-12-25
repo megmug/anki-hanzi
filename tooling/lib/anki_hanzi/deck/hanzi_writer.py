@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import Any
 
 from anki_hanzi.deck import common
 from anki_hanzi.deck.entries import EnrichedWordEntry
@@ -28,24 +26,11 @@ def is_writable_hanzi(text: str) -> bool:
     return all(has_hanzi_writer_data(char) for char in text)
 
 
-def build_hanzi_writer_bundle(
-    write_entries: list[EnrichedWordEntry],
-    output_path: Path,
-) -> str:
-    """Build a single JS file with all hanzi-writer data needed by the Write deck."""
-
-    unique_chars: set[str] = set()
-    for entry in write_entries:
-        for char in entry.simplified:
-            if has_hanzi_writer_data(char):
-                unique_chars.add(char)
-
-    data: dict[str, Any] = {}
-    for char in sorted(unique_chars):
-        data_file = common.HANZI_WRITER_DATA_DIR / f"{char}.json"
-        if data_file.exists():
-            data[char] = json.loads(data_file.read_text(encoding="utf-8"))
-
-    bundle_js = "window.hanziWriterData = " + json.dumps(data, ensure_ascii=False) + ";\n"
-    output_path.write_text(bundle_js, encoding="utf-8")
-    return str(output_path)
+def build_hanzi_writer_data(write_entries: list[EnrichedWordEntry]) -> str:
+    """Build the script with the stroke data of every character that the Write cards need."""
+    characters = {char for entry in write_entries for char in entry.simplified if has_hanzi_writer_data(char)}
+    data = {
+        char: json.loads((common.HANZI_WRITER_DATA_DIR / f"{char}.json").read_text(encoding="utf-8"))
+        for char in sorted(characters)
+    }
+    return "window.hanziWriterData = " + json.dumps(data, ensure_ascii=False) + ";\n"

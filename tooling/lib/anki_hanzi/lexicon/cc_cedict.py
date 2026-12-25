@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from anki_hanzi.lexicon.definitions import split_definition_text
-from anki_hanzi.lexicon.state import LexiconSource, LexiconState, LexiconWord, ParseSummary
+from anki_hanzi.lexicon.state import LexiconState, LexiconWord, ParseSummary
 from anki_hanzi.pinyin import normalize_single_pinyin
 
 LINE_RE = re.compile(r"^(?P<traditional>\S+)\s+(?P<simplified>\S+)\s+\[(?P<pinyin>.+?)\]\s+/(?P<definitions>.*)/$")
@@ -46,10 +46,8 @@ def entry_order_key(simplified: str, entry: SourceEntry) -> tuple[int, bool]:
 
 def parse_cedict_text(
     text: str,
-    *,
-    source_path: Path,
 ) -> LexiconState:
-    comments: list[str] = []
+    comment_count = 0
     entries_by_reading: dict[tuple[str, str], list[SourceEntry]] = {}
     parsed_entries = 0
     rejected_count = 0
@@ -60,7 +58,7 @@ def parse_cedict_text(
         if not line:
             continue
         if line.startswith("#"):
-            comments.append(line)
+            comment_count += 1
             continue
 
         match = LINE_RE.match(line)
@@ -90,15 +88,10 @@ def parse_cedict_text(
             word.add_entry(pinyin=pinyin, definitions=entry.definitions)
 
     return LexiconState(
-        source=LexiconSource(
-            name="CC-CEDICT",
-            path=source_path,
-            comment_header=tuple(comments),
-        ),
         words=words,
         parse_summary=ParseSummary(
             source_entries=parsed_entries,
-            comments=len(comments),
+            comments=comment_count,
             rejected_lines=rejected_count,
             skipped_missing_ideograph_placeholder_entries=skipped_placeholder_count,
         ),
@@ -106,4 +99,4 @@ def parse_cedict_text(
 
 
 def load_cedict_state(path: Path) -> LexiconState:
-    return parse_cedict_text(path.read_text(encoding="utf-8-sig"), source_path=path)
+    return parse_cedict_text(path.read_text(encoding="utf-8-sig"))

@@ -8,7 +8,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-HANZI_DEDUPE_KEY = "Simplified + raw Pinyin"
 LEVELS = ["1", "2", "3", "4", "5", "6", "7-9"]
 HANZI_FIELDS = [
     "Simplified",
@@ -24,7 +23,6 @@ XIEHANZI_SIMPLIFIED_COLUMN = 0
 XIEHANZI_PINYIN_COLUMN = 2
 XIEHANZI_LEVEL_COLUMN = 4
 XIEHANZI_POS_COLUMN = 5
-XIEHANZI_FREQUENCY_COLUMN = 6
 XIEHANZI_MEANING_HTML_COLUMN = 7
 
 
@@ -55,16 +53,6 @@ def dedupe_key(entry: dict[str, Any]) -> tuple[str, str]:
 
 def printable_key(key: tuple[str, str]) -> str:
     return "::".join(key)
-
-
-def parse_frequency(value: str) -> int | None:
-    value = (value or "").strip()
-    if not value:
-        return None
-    try:
-        return int(value)
-    except ValueError:
-        return None
 
 
 def normalize_hsk_level(value: str) -> str | None:
@@ -101,7 +89,6 @@ def make_entry(
     raw_pinyin = row[XIEHANZI_PINYIN_COLUMN]
     raw_level = row[XIEHANZI_LEVEL_COLUMN]
     pos = row[XIEHANZI_POS_COLUMN]
-    frequency_text = row[XIEHANZI_FREQUENCY_COLUMN]
     meaning_html = row[XIEHANZI_MEANING_HTML_COLUMN]
 
     tags = level_tags(deck_level, raw_level)
@@ -112,7 +99,6 @@ def make_entry(
         "deck_level": deck_level,
         "raw_level": raw_level,
         "pos": pos,
-        "frequency": parse_frequency(frequency_text),
         "meaning_html": meaning_html,
         "source": source,
         "tags": sorted(set(tags)),

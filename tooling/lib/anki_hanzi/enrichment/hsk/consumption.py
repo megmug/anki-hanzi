@@ -100,7 +100,6 @@ def build_synthetic_words(missing_entries: list[dict[str, Any]]) -> list[Lexicon
             by_simplified[simplified] = word
 
         word.add_tags(entry["tags"])
-        word.set_hanzi_frequency_once(entry["frequency"])
 
         form_key = numbered_pinyin(entry["pinyin"])
         form = word.forms.get(form_key)
@@ -358,7 +357,6 @@ def target_identity(target: dict[str, Any]) -> tuple[str, str]:
 
 def apply_entry_metadata_to_selected_form(word: LexiconWord, form: LexiconForm, entry: dict[str, Any]) -> None:
     word.add_tags(entry["tags"])
-    word.set_hanzi_frequency_once(entry["frequency"])
     form.add_tags(entry["tags"])
 
 
@@ -506,7 +504,6 @@ def consume_manual_pinyin_override_bucket(
             raise ValueError(f"Manual Pinyin override no longer matches the selected target form: {item!r}")
 
         word.add_tags(entry["tags"])
-        word.set_hanzi_frequency_once(entry["frequency"])
         form_stats["matched"] += 1
         record_form_match(form_stats, match_type)
 

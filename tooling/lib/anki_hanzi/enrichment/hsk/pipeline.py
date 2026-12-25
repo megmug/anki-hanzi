@@ -208,7 +208,6 @@ def build_matching_pipeline(
 
 def apply_hsk_enrichment_to_state(
     master_state: LexiconState,
-    input_label: str,
     hsk_data_dir: Path,
 ) -> HskEnrichmentResult:
     base_words = list(master_state.sorted_words())
@@ -254,7 +253,6 @@ def apply_hsk_enrichment_to_state(
     )
 
     report = build_enrichment_report(
-        input_label=input_label,
         summary=summary,
         matching_report=matching_report,
         pipeline_enrichment=pipeline_enrichment,

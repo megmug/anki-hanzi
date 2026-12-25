@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+import zipfile
 from pathlib import Path
 from typing import Protocol
 
@@ -10,7 +12,6 @@ import genanki
 from anki_hanzi.deck import identity
 
 DECK_ROOT = "汉字 (Hànzì)"
-OUTPUT_APKG = Path("anki-hanzi.apkg")
 TEMPLATE_RESOURCES_DIR = Path("tooling/lib/anki_hanzi/deck/template_resources")
 HANZI_WRITER_PACKAGE_JSON = Path("node_modules/hanzi-writer/package.json")
 HANZI_WRITER_BUNDLE = Path("node_modules/hanzi-writer/dist/hanzi-writer.min.js")
@@ -46,3 +47,7 @@ def create_deck(
             )
         )
     return deck
+
+
+def dated_zip_info(filename: str, timestamp: int) -> zipfile.ZipInfo:
+    return zipfile.ZipInfo(filename, time.gmtime(timestamp)[:6])

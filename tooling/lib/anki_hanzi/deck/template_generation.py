@@ -14,8 +14,9 @@ from anki_hanzi.deck.identity import stable_id
 from anki_hanzi.deck.templates import (
     HANZI_WRITER_DATA_BUNDLE_MARKER,
     inject_card_settings,
+    inject_hanzi_writer_bundle,
+    inject_hanzi_writer_data,
     read_text,
-    render_template_text,
     replace_unique_template_marker,
 )
 
@@ -161,6 +162,7 @@ INTERNAL_TEMPLATE_MARKER_PATTERN = re.compile(
 )
 WRITE_REQUIRED_QFMT_SNIPPETS = (
     ("embedded Hanzi Writer library", "/*! Hanzi Writer v"),
+    ("embedded Hanzi Writer character data", "window.hanziWriterData ="),
     ("Hanzi Writer data loader", "function bundleCharDataLoader(char)"),
     ("shared visibility helper", "function showHide(selector, isShow, style)"),
     ("shared sidebar helper", "function openSidebar(id)"),
@@ -170,12 +172,7 @@ WRITE_REQUIRED_QFMT_SNIPPETS = (
 )
 
 
-def validate_composed_template(
-    card_type: str,
-    template: CardTemplateSpec,
-    *,
-    require_hanzi_writer_data: bool,
-) -> None:
+def validate_composed_template(card_type: str, template: CardTemplateSpec) -> None:
     unresolved_markers = sorted(
         {marker for text in (template.qfmt, template.afmt) for marker in INTERNAL_TEMPLATE_MARKER_PATTERN.findall(text)}
     )
@@ -185,10 +182,7 @@ def validate_composed_template(
     if card_type != "Write":
         return
 
-    required_snippets = list(WRITE_REQUIRED_QFMT_SNIPPETS)
-    if require_hanzi_writer_data:
-        required_snippets.append(("embedded Hanzi Writer character data", "window.hanziWriterData ="))
-    missing_parts = [label for label, snippet in required_snippets if snippet not in template.qfmt]
+    missing_parts = [label for label, snippet in WRITE_REQUIRED_QFMT_SNIPPETS if snippet not in template.qfmt]
     if missing_parts:
         raise ValueError("Composed Write template is missing required runtime parts: " + ", ".join(missing_parts))
 
@@ -465,8 +459,8 @@ class BasicCardTemplateRenderer:
     def render(
         self,
         config: DeckConfig,
-        hw_data_bundle: Path | None = None,
-        character_meanings: str = "",
+        hanzi_writer_data: str,
+        character_meanings: str,
     ) -> CardTemplateSpec:
         front = render_basic_front_template(self.card_type, config)
         back = render_basic_back_template(self.card_type, config)
@@ -484,11 +478,13 @@ class WriteCardTemplateRenderer:
     def render(
         self,
         config: DeckConfig,
-        hw_data_bundle: Path | None = None,
-        character_meanings: str = "",
+        hanzi_writer_data: str,
+        character_meanings: str,
     ) -> CardTemplateSpec:
         qfmt = render_write_front_template(self.resource_dir)
-        qfmt = render_template_text("Write", qfmt, config, hw_data_bundle)
+        qfmt = inject_card_settings(qfmt, "Write", config)
+        qfmt = inject_hanzi_writer_bundle(qfmt)
+        qfmt = inject_hanzi_writer_data(qfmt, hanzi_writer_data)
         qfmt = replace_unique_template_marker(
             qfmt,
             MORE_INFO_SIDEBAR_MARKER,
@@ -524,20 +520,16 @@ class HanziTemplateGenerator:
     def model_specs(
         self,
         config: DeckConfig,
-        hw_data_bundle: Path | None = None,
-        character_meanings: str = "",
+        hanzi_writer_data: str,
+        character_meanings: str,
     ) -> dict[str, ModelSpec]:
         css = self.css()
         specs: dict[str, ModelSpec] = {}
         for card_type in config.card_types:
             renderer = self.card_renderer(card_type)
             model_name = f"{common.DECK_ROOT}::{card_type}"
-            template = renderer.render(config, hw_data_bundle, character_meanings)
-            validate_composed_template(
-                card_type,
-                template,
-                require_hanzi_writer_data=hw_data_bundle is not None,
-            )
+            template = renderer.render(config, hanzi_writer_data, character_meanings)
+            validate_composed_template(card_type, template)
             specs[card_type] = ModelSpec(
                 card_type=card_type,
                 name=model_name,

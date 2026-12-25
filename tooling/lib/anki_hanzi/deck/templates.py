@@ -42,13 +42,6 @@ def replace_unique_template_marker(template: str, marker: str, replacement: str,
     return template.replace(marker, replacement, 1)
 
 
-def remove_optional_template_marker(template: str, marker: str, label: str) -> str:
-    marker_count = template.count(marker)
-    if marker_count > 1:
-        raise ValueError(f"Expected at most one {label} marker, found {marker_count}")
-    return template.replace(marker, "", 1)
-
-
 def inject_hanzi_writer_bundle(template: str) -> str:
     bundle_match = HANZI_WRITER_BUNDLE_PATTERN.search(template)
     if bundle_match is None:
@@ -66,22 +59,12 @@ def inject_hanzi_writer_bundle(template: str) -> str:
     return template[:script_start] + indented_bundle + template[script_end:]
 
 
-def inject_hanzi_data_bundle(template: str, bundle_path: Path) -> str:
-    """Inject hanzi-writer-data JS bundle directly into the template as inline script."""
-    if not bundle_path.exists():
-        return remove_optional_template_marker(
-            template,
-            HANZI_WRITER_DATA_BUNDLE_MARKER,
-            "hanzi-writer-data bundle",
-        )
-
-    bundle = bundle_path.read_text(encoding="utf-8")
-    inline_script = f"<script>\n{bundle}\n</script>\n"
+def inject_hanzi_writer_data(template: str, hanzi_writer_data: str) -> str:
     return replace_unique_template_marker(
         template,
         HANZI_WRITER_DATA_BUNDLE_MARKER,
-        inline_script,
-        "hanzi-writer-data bundle",
+        f"<script>\n{hanzi_writer_data}\n</script>\n",
+        "Hanzi Writer data",
     )
 
 
@@ -92,23 +75,3 @@ def inject_card_settings(template: str, card_type: str, config: DeckConfig) -> s
         config.card_settings_json(card_type),
         f"{card_type} card settings",
     )
-
-
-def render_template_text(
-    card_type: str,
-    template: str,
-    config: DeckConfig,
-    hw_data_bundle: Path | None = None,
-) -> str:
-    template = inject_card_settings(template, card_type, config)
-    if card_type == "Write" and HANZI_WRITER_BUNDLE_MARKER in template:
-        template = inject_hanzi_writer_bundle(template)
-        if hw_data_bundle:
-            template = inject_hanzi_data_bundle(template, hw_data_bundle)
-        else:
-            template = remove_optional_template_marker(
-                template,
-                HANZI_WRITER_DATA_BUNDLE_MARKER,
-                "hanzi-writer-data bundle",
-            )
-    return template

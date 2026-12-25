@@ -55,7 +55,6 @@ def apply_frequency_enrichment_to_state(
             continue
 
         matched_words += 1
-        word.frequency_rank = rank
         word.add_tags(tags)
 
         for tag in tags:

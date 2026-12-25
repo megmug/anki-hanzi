@@ -7,6 +7,8 @@ import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 
+from anki_hanzi.deck import common
+
 EXCLUDED_PARTS = {"__pycache__"}
 EXCLUDED_SUFFIXES = {".pyc", ".pyo"}
 
@@ -28,9 +30,9 @@ def _write_zip_file(
     archive: zipfile.ZipFile,
     arcname: str,
     data: bytes,
-    zip_datetime: tuple[int, int, int, int, int, int],
+    timestamp: int,
 ) -> None:
-    info = zipfile.ZipInfo(arcname, zip_datetime)
+    info = common.dated_zip_info(arcname, timestamp)
     info.compress_type = zipfile.ZIP_DEFLATED
     archive.writestr(info, data)
 
@@ -41,9 +43,8 @@ def build_migrator_addon(
     output_path: Path,
     build_id: str,
     known_build_ids: Sequence[str],
-    zip_datetime: tuple[int, int, int, int, int, int],
+    timestamp: int,
 ) -> None:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
     build_info = {
         "build_id": build_id,
         "known_build_ids": list(dict.fromkeys(known_build_ids)),
@@ -53,10 +54,10 @@ def build_migrator_addon(
     with zipfile.ZipFile(output_path, "w") as archive:
         for path in _iter_addon_files(source_dir):
             arcname = path.relative_to(source_dir).as_posix()
-            _write_zip_file(archive, arcname, path.read_bytes(), zip_datetime)
+            _write_zip_file(archive, arcname, path.read_bytes(), timestamp)
         _write_zip_file(
             archive,
             "build_info.json",
             (json.dumps(build_info, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8"),
-            zip_datetime,
+            timestamp,
         )

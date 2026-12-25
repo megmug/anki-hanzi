@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any
 
 from anki_hanzi.deck import common
-from anki_hanzi.paths import DEFAULT_DECK_CONFIG
 
 SUPPORTED_SELECTION_MODES = {"all", "tagged"}
 SUPPORTED_SELECTION_FIELDS = {"individual_simplified", "mode", "tags"}
@@ -93,9 +92,7 @@ class DeckConfig:
         )
 
 
-def load_deck_config(path: Path | None = None) -> DeckConfig:
-    if path is None:
-        path = DEFAULT_DECK_CONFIG
+def load_deck_config(path: Path) -> DeckConfig:
     raw = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise TypeError("deck config must be an object")

@@ -345,7 +345,6 @@ def build_enrichment_summary(
 
 def build_enrichment_report(
     *,
-    input_label: str,
     summary: dict[str, Any],
     matching_report: dict[str, Any],
     pipeline_enrichment: dict[str, Any],
@@ -357,7 +356,6 @@ def build_enrichment_report(
 ) -> dict[str, Any]:
     return {
         "schema": "hanzi-hsk-enrichment-report-v1",
-        "input": input_label,
         "summary": summary,
         "matching_summary": matching_report["summary"],
         "pipeline_enrichment": {
@@ -368,7 +366,7 @@ def build_enrichment_report(
         "samples": {
             "missing_raw_entries": [entry_summary(entry) for entry in missing_raw_entries[:25]],
             "missing_deck_entries": [entry_summary(entry) for entry in missing_deck_entries[:25]],
-            "synthetic_words": [word.to_enriched_json() for word in synthetic_words[:25]],
+            "synthetic_words": [word.simplified for word in synthetic_words[:25]],
             "perfect_match_entries": pipeline_enrichment["perfect_match"]["entries"][:25],
             "manual_pinyin_override_entries": pipeline_enrichment["manual_pinyin_override"]["entries"][:25],
             "format_variant_unique_entries": pipeline_enrichment["format_variant_unique"]["entries"][:25],

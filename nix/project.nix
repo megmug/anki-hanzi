@@ -3,7 +3,6 @@
   buildRevision,
   buildTimestamp,
   checkoutRoot,
-  writeDiagnosticDatabases ? false,
 }:
 
 let
@@ -75,7 +74,6 @@ let
           ".yarn-cache"
           "build_reports"
           "ci-artifacts"
-          "master_db_output"
           "node_modules"
           "result"
         ];
@@ -170,42 +168,20 @@ let
       install -Dm644 ${materialSymbolsOutlinedFont} \
         tooling/lib/anki_hanzi/deck/template_resources/fonts/_MaterialSymbolsOutlined.woff2
 
-      # Nix source paths use normalized mtimes that can predate ZIP's 1980
-      # lower bound. Use the generator's fixed ZIP timestamp for all media
-      # files materialized in this store build.
-      find . -type f -exec touch -t 202605200639.48 {} +
-
-      diagnosticDatabaseArgs=()
-      if [ "${if writeDiagnosticDatabases then "1" else "0"}" = "1" ]; then
-        diagnosticDatabaseArgs+=(
-          --master-db-output master_db_output/cc_cedict_master.json
-          --enriched-db-output master_db_output/cc_cedict_hanzi_enriched.json
-        )
-      fi
+      # Files from the Nix store are dated 1970, but ZIP archives need 1980 or later.
+      # The build replaces the date of all packaged files with the timestamp below.
+      find tooling/lib/anki_hanzi/deck/template_resources -type f -exec touch {} +
 
       # Anki only updates existing notes and note types from a package with a
       # newer timestamp. The commit date increases, but keeps builds reproducible.
       python tooling/build/generate_hanzi_deck.py \
         --timestamp ${toString buildTimestamp} \
-        --zip-generated-datetime 2026-05-20T06:39:48 \
-        "''${diagnosticDatabaseArgs[@]}"
+        --output-dir "$out"
 
       runHook postBuild
     '';
 
-    installPhase = ''
-      runHook preInstall
-
-      mkdir -p "$out"
-      cp "anki-hanzi.apkg" "$out/anki-hanzi-${resolvedBuildId}.apkg"
-      cp "anki-hanzi-migrator.ankiaddon" "$out/anki-hanzi-migrator-${resolvedBuildId}.ankiaddon"
-      cp build_reports/build_report.json "$out/"
-      if [ -d master_db_output ]; then
-        mkdir -p "$out/diagnostics"
-        find master_db_output -maxdepth 1 -type f -name '*.json' -exec cp {} "$out/diagnostics/" \;
-      fi
-      runHook postInstall
-    '';
+    dontInstall = true;
   };
 in
 

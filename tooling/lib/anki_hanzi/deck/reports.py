@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from anki_hanzi.deck import common
@@ -14,27 +13,17 @@ from anki_hanzi.deck.templates import read_hanzi_writer_package_version
 
 @dataclass(frozen=True)
 class DeckBuildReportInput:
-    output_apkg: Path
-    report_path: Path
-    migrator_addon_output: Path
-    master_db_output: Path | None
-    enriched_db_output: Path | None
-    source_database_report: dict[str, Any]
+    source_summary: dict[str, int]
     enrichment_report: dict[str, Any]
     matching_report: dict[str, Any]
     selection_report: dict[str, Any]
-    source_schema: str
     build_id: str
     card_types: tuple[str, ...]
     card_settings: dict[str, dict[str, Any]]
-    dedupe_key: str
     entries_by_card_type: Mapping[str, Sequence[EnrichedWordEntry]]
     total_cards: int
     decks_count: int
-    timestamp: float | None
-    deterministic_zip: bool
-    default_zip_datetime: tuple[int, int, int, int, int, int]
-    zip_generated_datetime: tuple[int, int, int, int, int, int] | None
+    timestamp: int
     dropped_duplicates: Sequence[dict[str, Any]]
 
 
@@ -62,18 +51,6 @@ def build_deck_report(data: DeckBuildReportInput) -> dict[str, Any]:
     entries_by_card_type = {card_type: len(entries) for card_type, entries in data.entries_by_card_type.items()}
     emitted_words = {entry.simplified for entries in data.entries_by_card_type.values() for entry in entries}
     individual_words = set(data.selection_report["individual_simplified"])
-    diagnostic_databases = {}
-    if data.master_db_output is not None:
-        diagnostic_databases["master"] = str(data.master_db_output)
-    if data.enriched_db_output is not None:
-        diagnostic_databases["enriched"] = str(data.enriched_db_output)
-    artifacts = {
-        "apkg": str(data.output_apkg),
-        "build_report": str(data.report_path),
-        "migrator_addon": str(data.migrator_addon_output),
-    }
-    if diagnostic_databases:
-        artifacts["diagnostic_databases"] = diagnostic_databases
 
     return {
         "schema": "hanzi-build-report-v2",
@@ -88,18 +65,13 @@ def build_deck_report(data: DeckBuildReportInput) -> dict[str, Any]:
             "unresolved_source_forms": matching_summary["unresolved_source_forms"],
             "default_unresolved_matching_pair_count": matching_summary["default_unresolved_matching_pair_count"],
         },
-        "artifacts": artifacts,
         "stages": {
-            "source_database": data.source_database_report,
+            "source_database": data.source_summary,
             "lexicon_enrichment": {
                 "schema": data.enrichment_report["schema"],
-                "enriched_lexicon_schema": data.source_schema,
-                "input": data.enrichment_report["input"],
-                "output": data.enrichment_report.get("output"),
                 "summary": enrichment_summary,
                 "hsk_enrichment": {
                     "schema": hsk_report["schema"],
-                    "input": hsk_report["input"],
                     "summary": hsk_report["summary"],
                     "matching": {
                         "schema": data.matching_report["schema"],
@@ -122,8 +94,6 @@ def build_deck_report(data: DeckBuildReportInput) -> dict[str, Any]:
                 **data.selection_report,
                 "matched_individual_simplified": sorted(individual_words & emitted_words),
                 "unmatched_individual_simplified": sorted(individual_words - emitted_words),
-                "source_schema": data.source_schema,
-                "dedupe_key": data.dedupe_key,
                 "card_types": list(data.card_types),
                 "card_settings": data.card_settings,
                 "entries_by_card_type": entries_by_card_type,
@@ -135,11 +105,7 @@ def build_deck_report(data: DeckBuildReportInput) -> dict[str, Any]:
                 "bundle": str(common.HANZI_WRITER_BUNDLE),
             },
             "package": {
-                "output": str(data.output_apkg),
                 "timestamp": data.timestamp,
-                "deterministic_zip": data.deterministic_zip,
-                "zip_datetime": data.default_zip_datetime if data.deterministic_zip else None,
-                "zip_generated_datetime": data.zip_generated_datetime,
             },
         },
     }

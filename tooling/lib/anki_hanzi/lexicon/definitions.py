@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any
 
 ERHUA_VARIANT_RE = re.compile(
     r"^erhua (?:variant|form) of (?P<traditional>[^|\[\];,]+)"
@@ -17,10 +16,6 @@ ERHUA_VARIANT_RE = re.compile(
 class PlainDefinition:
     text: str
 
-    @property
-    def kind(self) -> str:
-        return "plain"
-
 
 @dataclass
 class ErhuaVariantDefinition:
@@ -29,10 +24,6 @@ class ErhuaVariantDefinition:
     target_simplified: str
     target_pinyin: str
     resolved_definitions: list[DefinitionItem] = field(default_factory=list)
-
-    @property
-    def kind(self) -> str:
-        return "erhua_variant"
 
 
 type DefinitionItem = PlainDefinition | ErhuaVariantDefinition
@@ -63,23 +54,6 @@ def parse_definitions(values: list[str]) -> list[DefinitionItem]:
     return [parse_definition(value) for value in values]
 
 
-def clone_definition_item(item: DefinitionItem, *, include_resolved: bool = True) -> DefinitionItem:
-    if isinstance(item, PlainDefinition):
-        return PlainDefinition(text=item.text)
-    resolved_definitions = (
-        [clone_definition_item(child, include_resolved=include_resolved) for child in item.resolved_definitions]
-        if include_resolved
-        else []
-    )
-    return ErhuaVariantDefinition(
-        text=item.text,
-        target_traditional=item.target_traditional,
-        target_simplified=item.target_simplified,
-        target_pinyin=item.target_pinyin,
-        resolved_definitions=resolved_definitions,
-    )
-
-
 def definition_display_texts(items: list[DefinitionItem]) -> list[str]:
     texts: list[str] = []
     seen: set[str] = set()
@@ -90,23 +64,3 @@ def definition_display_texts(items: list[DefinitionItem]) -> list[str]:
             seen.add(part)
             texts.append(part)
     return texts
-
-
-def definition_item_to_json(item: DefinitionItem) -> dict[str, Any]:
-    data: dict[str, Any] = {
-        "kind": item.kind,
-        "text": item.text,
-    }
-    if isinstance(item, ErhuaVariantDefinition):
-        data.update(
-            {
-                "target": {
-                    "traditional": item.target_traditional,
-                    "simplified": item.target_simplified,
-                    "pinyin": item.target_pinyin,
-                },
-            }
-        )
-        if item.resolved_definitions:
-            data["resolved_definitions"] = [definition_item_to_json(child) for child in item.resolved_definitions]
-    return data

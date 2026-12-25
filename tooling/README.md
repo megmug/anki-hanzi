@@ -15,8 +15,7 @@ Run builds from the repository root: `--impure` supplies local Git history for t
 The devShell (`nix develop`, or direnv's `use flake`) uses the same dependencies without reading that history.
 
 - `build/generate_hanzi_deck.py`: build the typed lexicon state, generate the APKG, and package the migrator add-on.
-  The build writes one stage-oriented `build_reports/build_report.json` with source, enrichment, matching, selection, HanziWriter, and package summaries.
-  Full diagnostic lexicon JSON dumps are off by default; pass `--master-db-output` and/or `--enriched-db-output` when running the CLI directly, or build with `nix build --impure .#with-diagnostics` to include them under `result/diagnostics/`.
+  It writes both and a stage-oriented `build_report.json` with source, enrichment, matching, selection, and HanziWriter summaries to the given output directory.
 
 ## Utilities
 
@@ -48,7 +47,6 @@ These modules are imported by build programs and are not direct entry points.
 - `lib/anki_hanzi/deck/reports.py`: build report assembly.
 - `lib/anki_hanzi/deck/template_generation.py`: Meaning, Pinyin, and Write template composition and validation.
 - `lib/anki_hanzi/deck/templates.py`: template resource loading and marker injection.
-- `lib/anki_hanzi/deck/workspace.py`: isolated workspace for generated media and intermediate build artifacts.
 - `lib/anki_hanzi/enrichment/`: HSK/xiehanzi, frequency, YCT, BCT, and erhua enrichment stages.
   HSK and BCT matching use explicit ordered buckets and consumption rules; their terminal unresolved buckets must be empty for the build to succeed.
 - `lib/anki_hanzi/enrichment/form_order.py`: final order of each word's readings.
