@@ -120,7 +120,7 @@ Then build the deck, and compare it with the previous one before you commit the 
 
 ### Publishing a Release
 
-GitHub builds every push, and publishes a release for each commit on `main` whose message starts with `Release:`.
+GitHub builds every push, and publishes a release for each commit on `main` whose message starts with `RELEASE:`.
 The rest of the first line becomes the heading of the release description, and the text below it the changelog, followed by the BuildID and commit.
 The changelog should summarize all changes since the previous release commit.
 A release commit can be empty:
@@ -130,7 +130,7 @@ git commit --allow-empty
 ```
 
 ```text
-Release: Readable measure words
+RELEASE: Readable measure words
 
 - Show measure words and cross references with accented Pinyin.
 - Update the HSK word list.

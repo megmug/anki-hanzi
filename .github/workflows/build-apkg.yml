@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  # Commits on main whose message starts with "Release:" are published.
+  # Commits on main whose message starts with "RELEASE:" are published.
   # Each run picks up all of them that have no release yet, oldest first, so
   # they need not be the latest commit and failed releases are retried.
   plan:
@@ -43,7 +43,7 @@ jobs:
             {
               if [ "$GITHUB_REF" = refs/heads/main ]; then
                 git log --first-parent --reverse --format='%H %s' "$GITHUB_SHA" \
-                  | sed -nE 's/^([0-9a-f]+) Release:.*/\1/p' \
+                  | sed -nE 's/^([0-9a-f]+) RELEASE:.*/\1/p' \
                   | while read -r sha; do
                       git rev-parse --quiet --verify "refs/tags/$(release_name "$sha")" >/dev/null || entry "$sha" true
                     done
@@ -105,7 +105,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          SUMMARY="$(git log -1 --format=%s "$COMMIT_SHA" | sed -E 's/^Release:[[:space:]]*//')"
+          SUMMARY="$(git log -1 --format=%s "$COMMIT_SHA" | sed -E 's/^RELEASE:[[:space:]]*//')"
           {
             echo "## ${SUMMARY:-Changes}"
             echo
