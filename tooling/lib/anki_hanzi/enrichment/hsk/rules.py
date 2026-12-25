@@ -22,8 +22,8 @@ ALSO_PRONOUNCED_RE = re.compile(r"also\s+pr\.\s*\[([^\]]+)\]", re.IGNORECASE)
 
 # The HSK list has the wrong Pinyin for these words.
 PINYIN_CORRECTIONS = {
-    "标致": "biao1zhi5",
-    "蹊跷": "qi1qiao1",
+    "标致": "biao1 zhi5",
+    "蹊跷": "qi1 qiao1",
 }
 
 
@@ -33,7 +33,6 @@ class HskMatch:
 
     forms: list[LexiconForm]
     added_readings: list[str] = field(default_factory=list)
-    corrected_pinyin: str | None = None
 
 
 Rule = Callable[[HskEntry, list[LexiconForm]], HskMatch | None]
@@ -55,16 +54,8 @@ def same_pinyin(entry: HskEntry, forms: list[LexiconForm]) -> HskMatch | None:
 
 
 def corrected_pinyin(entry: HskEntry, forms: list[LexiconForm]) -> HskMatch | None:
-    pinyin = PINYIN_CORRECTIONS.get(entry.simplified)
-    if pinyin is None:
-        return None
-    return only(
-        [
-            HskMatch([form], corrected_pinyin=pinyin)
-            for form in forms
-            if pinyin_difference(pinyin, form.pinyin_reading_string) in {"nothing", "spacing"}
-        ]
-    )
+    correction = PINYIN_CORRECTIONS.get(entry.simplified)
+    return only([HskMatch([form]) for form in forms if form.pinyin_reading_string == correction])
 
 
 def different_spacing(entry: HskEntry, forms: list[LexiconForm]) -> HskMatch | None:

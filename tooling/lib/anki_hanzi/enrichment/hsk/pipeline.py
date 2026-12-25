@@ -9,7 +9,7 @@ from anki_hanzi.enrichment.hsk.rules import RULES, HskMatch
 from anki_hanzi.enrichment.hsk.source import HskEntry, load_hsk_entries
 from anki_hanzi.enrichment.model import MAX_REPORTED_MATCHES, EnrichmentStageResult
 from anki_hanzi.lexicon import LexiconForm, LexiconState, LexiconWord
-from anki_hanzi.pinyin import numbered_pinyin
+from anki_hanzi.pinyin import numbered_pinyin_token_strings
 
 
 def match_entries(state: LexiconState, entries: list[HskEntry]) -> dict[str, list[tuple[HskEntry, HskMatch]]]:
@@ -42,9 +42,12 @@ def match_entries(state: LexiconState, entries: list[HskEntry]) -> dict[str, lis
 
 def add_word(state: LexiconState, entry: HskEntry) -> LexiconForm:
     word = state.words.setdefault(entry.simplified, LexiconWord(entry.simplified))
-    pinyin = numbered_pinyin(entry.pinyin)
+    # Separate the syllables like CC-CEDICT.
+    pinyin, *other_readings = [" ".join(numbered_pinyin_token_strings(part)) for part in entry.pinyin.split("/")]
     word.add_entry(pinyin, entry.definitions)
-    return word.forms[pinyin]
+    form = word.forms[pinyin]
+    form.add_pinyin_readings(" / ".join(other_readings))
+    return form
 
 
 def apply_match(state: LexiconState, entry: HskEntry, match: HskMatch) -> list[LexiconForm]:
@@ -53,8 +56,6 @@ def apply_match(state: LexiconState, entry: HskEntry, match: HskMatch) -> list[L
     for form in forms:
         form.add_tags(entry.tags)
         form.add_pinyin_readings(" / ".join(match.added_readings))
-        if match.corrected_pinyin is not None:
-            form.replace_pinyin(match.corrected_pinyin)
     return forms
 
 

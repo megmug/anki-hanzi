@@ -95,7 +95,7 @@ def plain_text(value):
 
 
 def normalized_match_text(value):
-    return re.sub(r"\s+", "", plain_text(value)).lower()
+    return re.sub(r"[\s-]+", "", plain_text(value)).lower()
 
 
 def normalized_pinyin_reading_keys(value):

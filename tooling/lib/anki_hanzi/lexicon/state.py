@@ -43,11 +43,6 @@ class LexiconForm:
     def definitions(self) -> list[str]:
         return [item.text for item in self.definition_items]
 
-    def replace_pinyin(self, value: str) -> None:
-        reading = normalize_single_pinyin(value)
-        self.pinyin = reading
-        self.pinyin_readings = [reading] if reading else []
-
     def add_pinyin_readings(self, value: str) -> list[str]:
         added: list[str] = []
         readings = list(self.pinyin_readings)
