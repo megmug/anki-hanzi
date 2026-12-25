@@ -69,12 +69,17 @@ With direnv installed and hooked into your shell, run `direnv allow` once in the
 The committed `.envrc` uses `use flake` to load the devShell automatically.
 The development shell does not need `--impure`; only the deck build reads local Git history.
 
+Run `nix develop --command treefmt` to format all code, with Ruff for Python, nixfmt for Nix, and Prettier for the cards.
+
 ## Repository Layout
 
 - `flake.nix` / `flake.lock`: pinned Nix dependency, build outputs, and devShell.
 - `nix/project.nix`: shared build dependencies, deck derivation, and development environment.
 - `deck_inputs/`: committed source inputs for the deck build, including the deck config, pinned CC-CEDICT snapshot, and HSK/xiehanzi word-list submodule.
-- `tooling/`: Python build, utility, shared helper, and card-template code.
+- `cards/`: HTML, JavaScript, CSS, and images of the cards.
+- `generator/`: Python program that builds the deck.
+- `migrator/`: Anki add-on that updates existing decks.
+- `utilities/`: `diff_apkg.py` compares two APKG files and writes a Markdown report, and `update_cc_cedict_snapshot.py` updates the dictionary.
 - `docs/`: images for this README.
 - `licenses/`: full texts of third-party licenses that must accompany the deck.
 - `.github/workflows/`: CI build workflow that runs the Nix build, uploads artifacts, and generates releases.
@@ -86,7 +91,7 @@ The build uses the committed CC-CEDICT snapshot.
 To update that snapshot, run:
 
 ```sh
-nix develop --command python tooling/utilities/update_cc_cedict_snapshot.py
+nix develop --command python utilities/update_cc_cedict_snapshot.py
 ```
 
 Run this from the project root.

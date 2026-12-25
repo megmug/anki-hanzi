@@ -1,0 +1,253 @@
+"""Deck configuration data structures and parser."""
+
+from __future__ import annotations
+
+import json
+import math
+from copy import deepcopy
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from generator.deck import common
+
+SUPPORTED_SELECTION_MODES = {"all", "tagged"}
+SUPPORTED_SELECTION_FIELDS = {"individual_simplified", "mode", "tags"}
+
+
+@dataclass(frozen=True)
+class DeckSelection:
+    mode: str = ""
+    tags: tuple[str, ...] = ()
+    individual_simplified: frozenset[str] = frozenset()
+    config_path: str | None = None
+
+    def report(self) -> dict[str, Any]:
+        return {
+            "config_path": self.config_path,
+            "mode": self.mode,
+            "tags": list(self.tags),
+            "individual_simplified": sorted(self.individual_simplified),
+        }
+
+
+DEFAULT_CARD_SETTINGS: dict[str, dict[str, Any]] = {
+    "Meaning": {
+        "front": {
+            "show_pinyin": True,
+            "show_simplified": True,
+        },
+        "back": {
+            "show_pinyin": True,
+            "show_meaning": True,
+            "show_simplified": True,
+        },
+    },
+    "Pinyin": {
+        "front": {
+            "show_simplified": True,
+        },
+        "back": {
+            "show_pinyin": True,
+            "show_meaning": True,
+            "show_simplified": True,
+        },
+    },
+    "Write": {
+        "show_pinyin": True,
+        "show_meaning": True,
+        "show_grid": False,
+        "show_outline": False,
+        "stroke_tone_color": True,
+        "grid_size": 400,
+        "stroke_width": 64,
+        "hint_after_misses": 0,
+        "stroke_leniency": 0.8,
+        "accept_backwards_strokes": False,
+        "hint_animation_speed": 0.5,
+        "mistake_penalty_stroke_ratio": 1.0,
+        "hint_penalty_stroke_ratio": 2.0,
+        "hard_min_score": 65,
+        "good_min_score": 80,
+    },
+}
+
+
+def default_card_settings() -> dict[str, dict[str, Any]]:
+    return deepcopy(DEFAULT_CARD_SETTINGS)
+
+
+@dataclass(frozen=True)
+class DeckConfig:
+    card_types: tuple[str, ...] = tuple(common.CARD_TYPES)
+    card_settings: dict[str, dict[str, Any]] = field(default_factory=default_card_settings)
+    selection: DeckSelection = field(default_factory=DeckSelection)
+
+    def card_settings_json(self, card_type: str) -> str:
+        return json.dumps(
+            self.card_settings.get(card_type, {}),
+            ensure_ascii=False,
+            separators=(",", ":"),
+            sort_keys=True,
+        )
+
+
+def load_deck_config(path: Path) -> DeckConfig:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise TypeError("deck config must be an object")
+    unknown_keys = sorted(set(raw) - {"selection", "card_types", "card_settings"})
+    if unknown_keys:
+        raise ValueError(f"deck config has unknown setting: {', '.join(unknown_keys)}")
+    defaults = DeckConfig()
+    selection = raw.get("selection")
+    if selection is None:
+        raise ValueError("deck config must define a 'selection' object")
+    if not isinstance(selection, dict):
+        raise TypeError("deck config selection must be an object")
+
+    return DeckConfig(
+        card_types=merge_card_types(raw.get("card_types"), defaults.card_types),
+        card_settings=merge_card_settings(raw.get("card_settings"), defaults.card_settings),
+        selection=parse_deck_selection(selection, path),
+    )
+
+
+def parse_deck_selection(raw: dict[str, Any], config_path: Path) -> DeckSelection:
+    unknown_keys = sorted(set(raw) - SUPPORTED_SELECTION_FIELDS)
+    if unknown_keys:
+        raise ValueError(f"deck config selection has unknown setting: {', '.join(unknown_keys)}")
+
+    mode = raw.get("mode")
+    if not isinstance(mode, str) or mode not in SUPPORTED_SELECTION_MODES:
+        raise ValueError(f"deck config selection.mode must be one of: {', '.join(sorted(SUPPORTED_SELECTION_MODES))}")
+
+    tags_raw = raw.get("tags", [])
+    if isinstance(tags_raw, str):
+        tags = (tags_raw,)
+    elif isinstance(tags_raw, list):
+        if not all(isinstance(tag, str) for tag in tags_raw):
+            raise ValueError("deck config selection.tags must be a string or a list of strings")
+        tags = tuple(tags_raw)
+    else:
+        raise TypeError("deck config selection.tags must be a string or a list of strings")
+
+    return DeckSelection(
+        mode=mode,
+        tags=tags,
+        individual_simplified=parse_simplified_list(
+            raw.get("individual_simplified", []),
+            "individual_simplified",
+        ),
+        config_path=str(config_path),
+    )
+
+
+def parse_simplified_list(value: Any, field_name: str) -> frozenset[str]:
+    if value is None:
+        return frozenset()
+    if not isinstance(value, list):
+        raise TypeError(f"deck config selection.{field_name} must be a list")
+    if not all(isinstance(item, str) for item in value):
+        raise ValueError(f"deck config selection.{field_name} must be a list of strings")
+    return frozenset(simplified for simplified in (item.strip() for item in value) if simplified)
+
+
+def parse_bool(value: Any, field_name: str) -> bool:
+    if isinstance(value, bool):
+        return value
+    raise ValueError(f"deck config {field_name} must be boolean")
+
+
+def parse_int(value: Any, field_name: str, minimum: int, maximum: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TypeError(f"deck config {field_name} must be an integer")
+    if isinstance(value, float) and not value.is_integer():
+        raise ValueError(f"deck config {field_name} must be an integer")
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"deck config {field_name} must be an integer") from exc
+    if parsed < minimum or parsed > maximum:
+        raise ValueError(f"deck config {field_name} must be between {minimum} and {maximum}")
+    return parsed
+
+
+def parse_float(value: Any, field_name: str, minimum: float, maximum: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TypeError(f"deck config {field_name} must be a number")
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"deck config {field_name} must be a number") from exc
+    if not math.isfinite(parsed) or parsed < minimum or parsed > maximum:
+        raise ValueError(f"deck config {field_name} must be between {minimum} and {maximum}")
+    return parsed
+
+
+def merge_card_types(raw: Any, default: tuple[str, ...]) -> tuple[str, ...]:
+    if raw is None:
+        return default
+    if not isinstance(raw, list):
+        raise TypeError("deck config card_types must be a list")
+    if not raw:
+        raise ValueError("deck config card_types must not be empty")
+    if not all(isinstance(card_type, str) for card_type in raw):
+        raise ValueError("deck config card_types must be a list of strings")
+
+    card_types = tuple(raw)
+    unknown_card_types = sorted(set(card_types) - set(common.CARD_TYPES))
+    if unknown_card_types:
+        raise ValueError(f"deck config card_types has unknown card type: {', '.join(unknown_card_types)}")
+    if len(card_types) != len(set(card_types)):
+        raise ValueError("deck config card_types must not contain duplicates")
+    return card_types
+
+
+def normalize_card_setting(value: Any, field_name: str) -> Any:
+    if field_name.endswith(".grid_size"):
+        return parse_int(value, field_name, 100, 1000)
+    if field_name.endswith(".stroke_width"):
+        return parse_int(value, field_name, 2, 100)
+    if field_name.endswith(".hint_after_misses"):
+        return parse_int(value, field_name, 0, 10)
+    if field_name.endswith(".stroke_leniency"):
+        return parse_float(value, field_name, 0.1, 2.0)
+    if field_name.endswith(".hint_animation_speed"):
+        return parse_float(value, field_name, 0.1, 5.0)
+    if field_name.endswith((".mistake_penalty_stroke_ratio", ".hint_penalty_stroke_ratio")):
+        return parse_float(value, field_name, 0.0, 5.0)
+    if field_name.endswith(".hard_min_score"):
+        return parse_int(value, field_name, 0, 99)
+    if field_name.endswith(".good_min_score"):
+        return parse_int(value, field_name, 1, 100)
+    return parse_bool(value, field_name)
+
+
+def merge_card_settings(
+    raw: Any,
+    default: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, dict[str, Any]]:
+    settings = deepcopy(default) if default is not None else default_card_settings()
+    if raw is None:
+        return settings
+
+    def apply_overrides(overrides: Any, target: dict[str, Any], path: str) -> None:
+        if not isinstance(overrides, dict):
+            raise TypeError(f"deck config {path} must be an object")
+        for key, value in overrides.items():
+            if key not in target:
+                raise ValueError(f"deck config {path} has unknown setting: {key}")
+            field_name = f"{path}.{key}"
+            if isinstance(target[key], dict):
+                apply_overrides(value, target[key], field_name)
+            else:
+                target[key] = normalize_card_setting(value, field_name)
+
+    apply_overrides(raw, settings, "card_settings")
+
+    writer = settings["Write"]
+    if writer["hard_min_score"] >= writer["good_min_score"]:
+        raise ValueError("deck config card_settings.Write requires hard_min_score < good_min_score")
+
+    return settings

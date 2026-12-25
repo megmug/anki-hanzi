@@ -13,7 +13,7 @@ This directory contains source inputs that are read to build this fork's APKG.
   It selects which enriched hanzi study targets become generated notes, such as HSK, YCT, BCT, and frequency-tagged words plus specific Simplified words.
   It can also include an optional `card_settings` object to bake display, Writer difficulty, and scoring settings into the generated templates.
 
-Card-template code and resources live under `tooling/lib/anki_hanzi/deck/` because they are part of the generator rather than source data.
+The card templates are in `cards/`.
 
 ## `deck_config.json`
 

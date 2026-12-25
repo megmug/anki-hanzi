@@ -1,3 +1,5 @@
+excludes = ["deck_inputs/**"]
+
 [formatter.nix]
 command = "nixfmt"
 includes = ["*.nix"]
@@ -5,13 +7,9 @@ includes = ["*.nix"]
 [formatter.ruff]
 command = "ruff"
 options = ["format"]
-includes = ["tooling/**/*.py"]
+includes = ["*.py"]
 
 [formatter.prettier]
 command = "prettier"
 options = ["--write"]
-includes = [
-  "tooling/lib/anki_hanzi/deck/template_resources/**/*.html",
-  "tooling/lib/anki_hanzi/deck/template_resources/**/*.js",
-  "tooling/lib/anki_hanzi/deck/template_resources/*.css",
-]
+includes = ["cards/*.html", "cards/*.css", "cards/**/*.html", "cards/**/*.js"]

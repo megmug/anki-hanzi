@@ -86,18 +86,17 @@ let
       export ANKI_HANZI_BUILDS="$(cat ${buildHistory}/builds)"
       export ANKI_HANZI_RELEASES="$(cat ${buildHistory}/releases)"
 
-      resources=tooling/lib/anki_hanzi/deck/template_resources
-      ln -s ${hanziWriter} "$resources/hanzi-writer"
-      ln -s ${hanziWriterData} "$resources/hanzi-writer-data"
-      install -Dm644 ${materialSymbolsOutlinedFont} "$resources/fonts/_MaterialSymbolsOutlined.woff2"
+      ln -s ${hanziWriter} cards/hanzi-writer
+      ln -s ${hanziWriterData} cards/hanzi-writer-data
+      install -Dm644 ${materialSymbolsOutlinedFont} cards/fonts/_MaterialSymbolsOutlined.woff2
 
       # Files from the Nix store are dated 1970, but ZIP archives need 1980 or later.
       # The build replaces the date of all packaged files with the timestamp below.
-      find "$resources" -type f -exec touch {} +
+      find cards -type f -exec touch {} +
 
       # Anki only updates existing notes and note types from a package with a
       # newer timestamp. The commit date increases, but keeps builds reproducible.
-      python tooling/build/generate_hanzi_deck.py \
+      python -m generator \
         --timestamp ${toString buildTimestamp} \
         --output-dir "$out"
 
