@@ -112,7 +112,6 @@ All Writer settings live directly under `card_settings.Write`, without side-spec
 Only settings listed below are accepted.
 Use JSON booleans (`true`/`false`) and numbers, not quoted strings such as `"on"` or `"400"`.
 All settings are optional; omitted values keep their defaults.
-The checked-in Writer settings explicitly show the current defaults for experimentation.
 Settings for card types not included in `card_types` do not generate additional cards.
 
 Meaning front settings:
@@ -200,21 +199,8 @@ Example `card_settings` override:
   },
   "card_settings": {
     "Write": {
-      "show_pinyin": true,
-      "show_meaning": true,
-      "show_grid": false,
-      "show_outline": false,
-      "stroke_tone_color": true,
-      "grid_size": 400,
-      "stroke_width": 64,
-      "hint_after_misses": 0,
-      "stroke_leniency": 0.8,
-      "accept_backwards_strokes": false,
-      "hint_animation_speed": 0.5,
-      "mistake_penalty_stroke_ratio": 1.0,
-      "hint_penalty_stroke_ratio": 2.0,
-      "hard_min_score": 65,
-      "good_min_score": 80
+      "show_grid": true,
+      "stroke_leniency": 1.0
     }
   }
 }

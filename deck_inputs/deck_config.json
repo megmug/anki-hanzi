@@ -17,23 +17,5 @@
       "bct:b",
       "freq:top10000"
     ]
-  },
-  "card_types": [
-    "Meaning",
-    "Pinyin",
-    "Write"
-  ],
-  "card_settings": {
-    "Write": {
-      "stroke_leniency": 0.8,
-      "accept_backwards_strokes": false,
-      "hint_after_misses": 0,
-      "hint_animation_speed": 0.5,
-      "show_outline": false,
-      "mistake_penalty_stroke_ratio": 1.0,
-      "hint_penalty_stroke_ratio": 2.0,
-      "hard_min_score": 65,
-      "good_min_score": 80
-    }
   }
 }
