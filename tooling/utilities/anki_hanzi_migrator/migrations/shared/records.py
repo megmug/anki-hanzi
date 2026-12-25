@@ -1,4 +1,7 @@
-"""Read the cards of a deck or a package."""
+"""Read the cards of a deck or a package.
+
+Used by: from_0c27e4d, to_0c27e4d
+"""
 
 from __future__ import annotations
 

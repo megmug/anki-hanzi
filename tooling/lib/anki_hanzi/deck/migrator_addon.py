@@ -7,6 +7,7 @@ import zipfile
 from pathlib import Path
 
 from anki_hanzi.deck import common
+from anki_hanzi.deck.migrator_checks import check_migrations
 
 EXCLUDED_PARTS = {"__pycache__"}
 EXCLUDED_SUFFIXES = {".pyc", ".pyo"}
@@ -34,6 +35,7 @@ def build_migrator_addon(
     release_names: list[str],
     timestamp: int,
 ) -> None:
+    check_migrations(source_dir / "migrations", builds)
     build_info = {
         "build_id": build_id,
         "builds": builds,

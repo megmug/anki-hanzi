@@ -1,4 +1,7 @@
-"""Check, apply, and verify a migration."""
+"""Check, apply, and verify a migration.
+
+Used by: from_0c27e4d, to_0c27e4d
+"""
 
 from __future__ import annotations
 
@@ -11,7 +14,6 @@ from pathlib import Path
 from aqt import mw
 
 from ..interface import ReportItem, StepReport
-from .matching import match_notes
 from .records import KINDS, MigrationError, Record, deck_ids_under, id_list, read_deck, read_package
 from .transfer import (
     delete_reviews,
@@ -189,8 +191,10 @@ def verify(plan: Plan, deck_root: str, preset_id: int, reviews: dict[str, list[l
     return problems
 
 
-class DefaultMigration:
-    def __init__(self, *, name: str, description: str, match: Matcher = match_notes) -> None:
+class DeckMigration:
+    """A migration that only differs from others in how it assigns the old notes to the new ones."""
+
+    def __init__(self, *, name: str, description: str, match: Matcher) -> None:
         self.name = name
         self.description = description
         self.match = match

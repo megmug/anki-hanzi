@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Callable
 
-from .records import Record
+from ..shared.records import Record
 
 
 def without_inner_case(reading: str) -> str:

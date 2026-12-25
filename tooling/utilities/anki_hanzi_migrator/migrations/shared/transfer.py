@@ -1,4 +1,7 @@
-"""Replace a deck and write the learning progress to its new cards."""
+"""Replace a deck and write the learning progress to its new cards.
+
+Used by: from_0c27e4d, to_0c27e4d
+"""
 
 from __future__ import annotations
 

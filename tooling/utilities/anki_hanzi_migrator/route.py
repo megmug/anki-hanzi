@@ -7,11 +7,7 @@ from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 
-from .migrations import DECKS_2026, DEFAULT, Migration
-
-# The migrations for older decks, oldest first. Each one handles all decks from the previous one up to the given build,
-# and migrates them to the first release that contains it. The default migration handles all later decks.
-OLD_MIGRATIONS: tuple[tuple[str, Migration], ...] = (("0c27e4d", DECKS_2026),)
+from .migrations import PACKAGES, Migration
 
 
 @dataclass(frozen=True)
@@ -53,17 +49,23 @@ def plan_route(source: str | None, target: str | None) -> Route:
     if position[target] < position[source]:
         return Route(problem="The package is older than the deck.")
 
-    releases = [build for build in info.builds if build in info.releases]
+    # The packages are ordered by the builds they apply to, and their names end with the first one they do not apply to.
+    names = [package.__name__.rpartition(".")[2] for package in PACKAGES]
+    ends = [name.partition("to_")[2] for name in names]
     steps: list[Step] = []
     current = source
-    for change, migration in OLD_MIGRATIONS:
-        if not position[source] < position[change] <= position[target]:
-            continue
-        if position[current] >= position[change]:
-            return Route(problem=f"There is no release right before build {change}, so its migration cannot be used.")
-        after = [build for build in releases if position[change] <= position[build] < position[target]]
-        steps.append(Step(current, after[0] if after else target, migration))
-        current = steps[-1].to_build
-    if current != target or not steps:
-        steps.append(Step(current, target, DEFAULT))
+    while current != target or not steps:
+        passed_ends = [end for end in ends if end and position[end] <= position[current]]
+        package, end = PACKAGES[len(passed_ends)], ends[len(passed_ends)]
+        releases = [
+            build
+            for build in info.builds
+            if build in info.releases and end and position[end] <= position[build] < position[target]
+        ]
+        step_target = releases[0] if releases else target
+        next_ends = ends[len(passed_ends) + 1 :]
+        if any(next_end and position[next_end] <= position[step_target] for next_end in next_ends):
+            return Route(problem=f"There is no release between build {end} and the next change that needs a migration.")
+        steps.append(Step(current, step_target, package.MIGRATION))
+        current = step_target
     return Route(steps)

@@ -25,11 +25,15 @@ These programs are run manually for maintenance, analysis, or upgrades.
 - `utilities/anki_hanzi_migrator/`: stateless Anki add-on that replaces a Hanzi deck by a newer package and keeps the learning progress.
   The user interface plans the steps and calls each migration only through `migrations/interface.py`, so both can change independently.
   A migration returns a text and optionally a summary, which the user interface can present as it likes.
-  `migrations/default/` contains everything that is needed to read packages and to transfer and verify the progress of current decks.
-  `route.py` lists the migrations for older decks, each with the commit up to which it applies.
-  `migrations/decks_2026.py` migrates the decks of all releases before December 25, 2026 directly, and only defines how their notes belong to the new ones.
-  When a change needs more than the default migration can do, add such a migration for all decks before it and keep the default one simple.
-  If the default migration has to change so much that it no longer reads old packages, keep a copy of its directory for the older migrations.
+  Each migration has its own directory in `migrations/`, named after the builds of the decks that it handles:
+  `to_X` stands for all decks from before commit X, `from_X_to_Y` for those since X and before Y, and `from_X` for all later ones, which makes it the default migration.
+  X and Y are the commits of changes that need a migration of their own, not releases, because the next release is not known when such a change is made.
+  `route.py` reads the ranges from the names, and uses the first release that contains the commit as the target of a step.
+  To add a migration for a change Y, rename the directory `from_X` to `from_X_to_Y`, and copy it to a new `from_Y`.
+  Migrations never use each other's code.
+  What several of them need is in `migrations/shared/`, where the first lines of each module list its users.
+  If a change to a shared module does not fit all of them, copy the module to the migrations that need the change.
+  The build checks these rules in `lib/anki_hanzi/deck/migrator_checks.py`.
   Released commits are known from their Git tags, so fetch the tags before building.
   `collection_guard.py` compares everything outside the migrated deck before and after each step, including shared note types, orphaned reviews, and all presets.
 - `utilities/update_cc_cedict_snapshot.py`: refresh the pinned CC-CEDICT snapshot when an intentional source-data update is needed.
