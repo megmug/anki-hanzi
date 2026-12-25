@@ -174,8 +174,6 @@ def build_entries_from_state(
         is_individual = simplified in selection.individual_simplified
         mode = selection.mode
 
-        rendered_definition_html = render_meaning_html(word)
-
         forms = word.forms_in_order()
         _assert_unique_form_display_pinyin(word, forms)
 
@@ -192,7 +190,7 @@ def build_entries_from_state(
             word_level_entry = EnrichedWordEntry(
                 simplified=simplified,
                 pinyin=display_readings,
-                meaning_html=rendered_definition_html,
+                meaning_html=render_meaning_html(word),
                 tags=_note_tags(_word_tags(word, forms)),
             )
             pinyin_entries.append(word_level_entry)
