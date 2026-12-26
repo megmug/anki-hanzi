@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-CORRECTIONS = {
-    # 他们 has the same definition, so the Write cards of both would show the same.
-    "它們 它们 [ta1 men5] /they; them/": "它們 它们 [ta1 men5] /they; them (animals and things)/",
-}
+CORRECTIONS: dict[str, str] = {}
 
 
 def correct_entries(text: str) -> str:
