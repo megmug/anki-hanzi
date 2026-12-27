@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import html
+import io
 import json
 import traceback
 from dataclasses import replace
@@ -11,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 from aqt import mw
+from aqt.addons import InstallError
+from aqt.operations import QueryOp
 from aqt.qt import (
     QAction,
     QApplication,
@@ -36,6 +39,7 @@ from .collection_guard import compare_unrelated_database, snapshot_unrelated_dat
 from .decks import Build
 from .migrations import ReportItem, StepReport
 from .route import Route, Step, build_info, plan_route
+from .updates import Release, download_addon, find_update
 
 RELEASE_URL = "https://github.com/megmug/anki-hanzi/releases/tag/"
 FRAME_STYLE = "QFrame { border: 1px solid #d0d0d0; border-radius: 6px; padding: 8px; } QLabel { border: none; }"
@@ -433,6 +437,49 @@ def run_migration() -> None:
     showInfo("All migration steps were completed.")
 
 
+def _show_update_error(exc: Exception) -> None:
+    showWarning(f"The update failed. Check your internet connection, and try again.\n\n{exc}")
+
+
+def update_addon() -> None:
+    QueryOp(parent=mw, op=lambda _: find_update(), success=_offer_update).failure(
+        _show_update_error
+    ).without_collection().with_progress("Looking for a new release...").run_in_background()
+
+
+def _offer_update(release: Release | None) -> None:
+    if release is None:
+        showInfo("This add-on is up to date.")
+        return
+    answer = showInfo(
+        f"There is a new release:\n\n{release.notes}\n\n"
+        "Update the add-on now? Your deck does not change until you migrate it.",
+        title="Update Add-on",
+        textFormat="markdown",
+        customBtns=[QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No],
+    )
+    if answer == QMessageBox.StandardButton.Yes:
+        QueryOp(
+            parent=mw,
+            op=lambda _: download_addon(release),
+            success=lambda addon: _install_update(release, addon),
+        ).failure(_show_update_error).without_collection().with_progress("Downloading...").run_in_background()
+
+
+def _install_update(release: Release, addon: bytes) -> None:
+    # Anki replaces the files of this add-on, but the loaded code stays the same until a restart.
+    result = mw.addonManager.install(io.BytesIO(addon))
+    if isinstance(result, InstallError):
+        showWarning(f"The update failed:\n\n{result.errmsg}")
+        return
+    showInfo(
+        "The add-on was updated. **Restart Anki** to use it.\n\n"
+        f"To update your deck too, download the APKG of the [same release]({release.page}), and migrate your deck.",
+        title="Update Add-on",
+        textFormat="markdown",
+    )
+
+
 def show_about() -> None:
     info = build_info()
     QMessageBox.information(
@@ -449,6 +496,10 @@ def register_menu_action() -> None:
     migrate_action = QAction("Migrate Deck...", mw)
     migrate_action.triggered.connect(run_migration)
     menu.addAction(migrate_action)
+
+    update_action = QAction("Update Add-on...", mw)
+    update_action.triggered.connect(update_addon)
+    menu.addAction(update_action)
 
     about_action = QAction("About...", mw)
     about_action.triggered.connect(show_about)

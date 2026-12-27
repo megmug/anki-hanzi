@@ -45,8 +45,9 @@ Therefore, each release comes with an Anki add-on, the migrator, which replaces 
 The add-on needs Anki on a computer, because phones and tablets do not support add-ons.
 
 1. Sync all your devices, then export a full `.colpkg` backup.
-2. Download the APKG and the migrator add-on from the same release on [GitHub Releases](https://github.com/megmug/anki-hanzi/releases).
-3. Install the add-on with *Tools → Add-ons → Install from file...*, and restart Anki.
+2. Update the add-on with *Tools → Anki Hanzi Migrator → Update Add-on...*, and restart Anki.
+   If you do not have this menu item yet, download the add-on from [GitHub Releases](https://github.com/megmug/anki-hanzi/releases), and install it with *Tools → Add-ons → Install from file...*.
+3. Download the APKG from the same release.
 4. Start *Tools → Anki Hanzi Migrator → Migrate Deck...*, and select your deck and the downloaded APKG.
 5. If you update from a much older version, the add-on may ask for packages in between, and links the download page of each.
 6. Review the report, and apply the migration.
