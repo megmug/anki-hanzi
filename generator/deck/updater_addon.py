@@ -1,4 +1,4 @@
-"""Package the Anki Hanzi Migrator add-on."""
+"""Package the Anki Hanzi Updater add-on."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 
 from generator.deck import common
-from generator.deck.migrator_checks import check_migrations
+from generator.deck.migration_checks import check_migrations
 
 EXCLUDED_PARTS = {"__pycache__"}
 EXCLUDED_SUFFIXES = {".md", ".pyc", ".pyo"}
@@ -26,7 +26,7 @@ def _iter_addon_files(source_dir: Path) -> list[Path]:
     return sorted(files)
 
 
-def build_migrator_addon(
+def build_updater_addon(
     *,
     source_dir: Path,
     output_path: Path,

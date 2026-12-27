@@ -3,7 +3,7 @@
 from pathlib import Path
 
 CARDS_DIR = Path("cards")
-MIGRATOR_DIR = Path("migrator")
+UPDATER_DIR = Path("updater")
 
 DECK_INPUTS_DIR = Path("deck_inputs")
 DEFAULT_DECK_CONFIG = DECK_INPUTS_DIR / "deck_config.json"

@@ -7,7 +7,7 @@ The Nix build runs it as `python -m generator` in the repository root, with Hanz
 2. `enrichment/` adds the levels of the HSK, YCT, and BCT lists, the word frequency, and the definitions of erhua variants, and sorts the forms of each word.
 3. `deck/entries.py` selects the words according to `deck_inputs/deck_config.json`, and `rendering/` turns their definitions into HTML.
 4. `deck/models.py` assembles the note types from `cards/`, with the stroke data and dictionary entries that the cards need.
-5. `deck/build.py` writes the APKG, the add-on in `migrator/`, and a `build_report.json` that summarizes each step.
+5. `deck/build.py` writes the APKG, the add-on in `updater/`, and a `build_report.json` that summarizes each step.
 
 ## Rules
 
@@ -32,6 +32,6 @@ The reading from CC-CEDICT comes first, and determines the tone colors of the ch
 The build report lists them as `write_words_with_same_front`, which should be empty for the default configuration.
 
 **Note IDs:** They depend on the word, and for Meaning notes also on the readings.
-Anki recognizes notes by them, so a change that affects them needs the [migrator](../migrator/README.md).
+Anki recognizes notes by them, so a change that affects them needs the [updater](../updater/README.md).
 
 All notes have an empty `Audio` field, because the deck contains no audio.

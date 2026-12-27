@@ -1,4 +1,4 @@
-"""Anki Hanzi Migrator add-on entry point."""
+"""Anki Hanzi Updater add-on entry point."""
 
 from __future__ import annotations
 

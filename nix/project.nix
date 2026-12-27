@@ -16,7 +16,7 @@ let
     ];
   pythonEnv = pythonBase.withPackages buildDependencies;
 
-  # Pyright reads Anki's functions and types from these packages to check the migrator. Nothing runs them, so the
+  # Pyright reads Anki's functions and types from these packages to check the updater. Nothing runs them, so the
   # platform does not matter.
   ankiVersion = "26.11";
   ankiWheels = map pkgs.fetchzip [
@@ -94,7 +94,7 @@ let
       }
       ''
         if [ -s "$src/.git/shallow" ]; then
-          echo "The migrator requires the complete local Git history, not a shallow clone." >&2
+          echo "The updater requires the complete local Git history, not a shallow clone." >&2
           exit 1
         fi
         mkdir "$out"

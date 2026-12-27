@@ -1,4 +1,4 @@
-# Migrator
+# Updater
 
 This stateless Anki add-on replaces a Hanzi deck by a newer package and keeps the learning progress.
 The build packages this directory and adds `build_info.json` with all previous builds and releases.
@@ -22,4 +22,4 @@ To add a migration for a change Y, rename the directory `from_X` to `from_X_to_Y
 Migrations never use each other's code.
 What several of them need is in `migrations/shared/`, where the first lines of each module list its users.
 If a change to a shared module does not fit all of them, copy the module to the migrations that need the change.
-The build checks these rules in `generator/deck/migrator_checks.py`.
+The build checks these rules in `generator/deck/migration_checks.py`.

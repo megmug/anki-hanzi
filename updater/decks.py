@@ -87,7 +87,7 @@ def read_deck_build(root: str) -> Build:
 
 
 def read_package_build(path: str) -> Build:
-    with tempfile.TemporaryDirectory(prefix="hanzi-migrator-") as directory:
+    with tempfile.TemporaryDirectory(prefix="hanzi-updater-") as directory:
         with zipfile.ZipFile(path) as archive:
             name = "collection.anki21" if "collection.anki21" in archive.namelist() else "collection.anki2"
             database = Path(directory) / name

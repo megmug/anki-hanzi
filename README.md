@@ -17,7 +17,7 @@ What you get:
 - Definitions from CC-CEDICT with tone colors and measure words.
 - Tap any character in a definition to look it up, or a written one to replay its stroke order.
 - The cards work offline.
-- Updates keep your learning progress, using the [migrator add-on](#updating).
+- Updates keep your learning progress, using the [updater add-on](#updating).
 - Your own selection of words and settings, if you [build the deck yourself](deck_inputs/README.md).
 
 ![Tapping 电 in 电话 (telephone) shows the dictionary entry of the character](docs/character-entry.png)
@@ -40,25 +40,25 @@ To start, either choose a recent release and download the deck from GitHub Relea
 ## Updating
 
 Importing a newer package over your deck would leave outdated cards behind and add changed ones a second time.
-Therefore, each release comes with an Anki add-on, the migrator, which replaces your deck and keeps your learning progress.
+Therefore, each release comes with an Anki add-on, the updater, which replaces your deck and keeps your learning progress.
 
 The add-on needs Anki on a computer, because phones and tablets do not support add-ons.
 
 1. Sync all your devices, then export a full `.colpkg` backup.
-2. Update the add-on with *Tools → Anki Hanzi Migrator → Update Add-on...*, and restart Anki.
+2. Update the add-on with *Tools → Anki Hanzi Updater → Update Add-on...*, and restart Anki.
    If you do not have this menu item yet, download the add-on from [GitHub Releases](https://github.com/megmug/anki-hanzi/releases), and install it with *Tools → Add-ons → Install from file...*.
 3. Download the APKG from the same release.
-4. Start *Tools → Anki Hanzi Migrator → Migrate Deck...*, and select your deck and the downloaded APKG.
+4. Start *Tools → Anki Hanzi Updater → Update Deck...*, and select your deck and the downloaded APKG.
 5. If you update from a much older version, the add-on may ask for packages in between, and links the download page of each.
-6. Review the report, and apply the migration.
+6. Review the report, and apply the update.
    Nothing changes before you confirm.
 7. Sync again.
    Anki asks for a full sync, so upload the collection from the computer, and download it on your other devices.
 
-The migrator transfers the schedule and reviews of every learned card, and suspends all others.
+The updater transfers the schedule and reviews of every learned card, and suspends all others.
 If two learned cards became one, it keeps the longer interval.
 If a learned card is no longer in the deck, its progress is lost, so the report lists these cards before you confirm.
-At the end, the migrator checks that everything was transferred, and that your other decks are unchanged.
+At the end, the updater checks that everything was transferred, and that your other decks are unchanged.
 
 ## Build
 
@@ -78,17 +78,17 @@ Then build the APKG from the repository root:
 nix build --impure
 ```
 
-The directory `result/` then contains the APKG, the migrator add-on, and a `build_report.json`.
+The directory `result/` then contains the APKG, the updater add-on, and a `build_report.json`.
 The names contain the BuildID, which is the hash of the current commit.
 
-`--impure` lets the build read the local Git history, because the migrator contains the BuildIDs of all previous commits and the tags of their releases.
+`--impure` lets the build read the local Git history, because the updater contains the BuildIDs of all previous commits and the tags of their releases.
 Use a full Git checkout with its tags, not a shallow clone or source archive, and add new source files to Git before building.
 
 ## Development
 
 - `cards/`: HTML, JavaScript, CSS, and images of the cards.
 - `generator/`: Python program that builds the deck.
-- `migrator/`: Anki add-on that updates existing decks.
+- `updater/`: Anki add-on that updates existing decks.
 - `deck_inputs/`: dictionary, word lists, and the configuration of the deck.
 - `utilities/`: `diff_apkg.py` compares two APKG files, and `update_cc_cedict_snapshot.py` updates the dictionary.
 - `flake.nix` and `nix/project.nix`: the build and the development environment, with fixed versions of everything they download.

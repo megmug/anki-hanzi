@@ -89,7 +89,7 @@ jobs:
         run: |
           mkdir -p ci-artifacts
           cp -L "result/anki-hanzi-${COMMIT_SHA::7}.apkg" ci-artifacts/
-          cp -L "result/anki-hanzi-migrator-${COMMIT_SHA::7}.ankiaddon" ci-artifacts/
+          cp -L "result/anki-hanzi-updater-${COMMIT_SHA::7}.ankiaddon" ci-artifacts/
 
       - name: Upload APKG artifacts
         uses: actions/upload-artifact@v7

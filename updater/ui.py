@@ -1,4 +1,4 @@
-"""Minimal Anki UI for the stateful Hanzi deck migrator."""
+"""Menu and dialogs of the add-on."""
 
 from __future__ import annotations
 
@@ -175,7 +175,7 @@ def _select_deck_root() -> str | None:
         return None
 
     labels = [f"{root} ({decks.read_deck_build(root)})" for root in roots]
-    label, ok = QInputDialog.getItem(mw, "Select Hanzi Deck", "Deck to migrate:", labels, 0, False)
+    label, ok = QInputDialog.getItem(mw, "Select Hanzi Deck", "Deck to update:", labels, 0, False)
     return roots[labels.index(label)] if ok and label else None
 
 
@@ -184,8 +184,8 @@ def _select_apkg() -> str | None:
         mw,
         "Select Target APKG",
         (
-            "Select the Anki Hanzi APKG you want to migrate to.\n\n"
-            "This is the target deck package, not the migrator add-on package."
+            "Select the Anki Hanzi APKG you want to update to.\n\n"
+            "This is the target deck package, not the add-on package."
         ),
     )
     path, _ = QFileDialog.getOpenFileName(
@@ -453,7 +453,7 @@ def _offer_update(release: Release | None) -> None:
         return
     answer = showInfo(
         f"There is a new release:\n\n{release.notes}\n\n"
-        "Update the add-on now? Your deck does not change until you migrate it.",
+        "Update the add-on now? Your deck stays the same until you update it, too.",
         title="Update Add-on",
         textFormat="markdown",
         customBtns=[QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No],
@@ -474,7 +474,7 @@ def _install_update(release: Release, addon: bytes) -> None:
         return
     showInfo(
         "The add-on was updated. **Restart Anki** to use it.\n\n"
-        f"To update your deck too, download the APKG of the [same release]({release.page}), and migrate your deck.",
+        f"To update your deck too, download the APKG of the [same release]({release.page}), and choose *Update Deck...*.",
         title="Update Add-on",
         textFormat="markdown",
     )
@@ -484,22 +484,22 @@ def show_about() -> None:
     info = build_info()
     QMessageBox.information(
         mw,
-        "About Anki Hanzi Migrator",
+        "About Anki Hanzi Updater",
         f"Build: {info.build_id}\nKnown builds: {len(info.builds)}, {len(info.releases)} of them released",
     )
 
 
 def register_menu_action() -> None:
-    menu = QMenu("Anki Hanzi Migrator", mw)
+    menu = QMenu("Anki Hanzi Updater", mw)
     mw.form.menuTools.addMenu(menu)
 
-    migrate_action = QAction("Migrate Deck...", mw)
-    migrate_action.triggered.connect(run_migration)
-    menu.addAction(migrate_action)
+    update_deck_action = QAction("Update Deck...", mw)
+    update_deck_action.triggered.connect(run_migration)
+    menu.addAction(update_deck_action)
 
-    update_action = QAction("Update Add-on...", mw)
-    update_action.triggered.connect(update_addon)
-    menu.addAction(update_action)
+    update_addon_action = QAction("Update Add-on...", mw)
+    update_addon_action.triggered.connect(update_addon)
+    menu.addAction(update_addon_action)
 
     about_action = QAction("About...", mw)
     about_action.triggered.connect(show_about)

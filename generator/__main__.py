@@ -18,7 +18,7 @@ def parse_args() -> argparse.Namespace:
         "--output-dir",
         type=Path,
         required=True,
-        help="Directory for the APKG, the migrator add-on, and the build report.",
+        help="Directory for the APKG, the updater add-on, and the build report.",
     )
     parser.add_argument(
         "--timestamp",

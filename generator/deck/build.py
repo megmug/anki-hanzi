@@ -16,13 +16,13 @@ from generator.deck.character_meanings import build_character_meanings
 from generator.deck.config import load_deck_config
 from generator.deck.entries import EnrichedWordEntry, build_entries_from_state
 from generator.deck.hanzi_writer import build_hanzi_writer_data, is_writable_hanzi
-from generator.deck.migrator_addon import build_migrator_addon
 from generator.deck.models import create_models
 from generator.deck.reports import DeckBuildReportInput, build_deck_report
+from generator.deck.updater_addon import build_updater_addon
 from generator.enrichment import enrich_state
 from generator.json_io import write_json
 from generator.lexicon.cc_cedict import load_cedict_state
-from generator.paths import CEDICT_FILE, MIGRATOR_DIR
+from generator.paths import CEDICT_FILE, UPDATER_DIR
 
 
 def build_decks(
@@ -72,9 +72,9 @@ def build_package(config_path: Path, output_dir: Path, timestamp: int) -> dict[s
 
     build_id = git_values("ANKI_HANZI_BUILD_ID", "rev-parse", "--short=7", "HEAD")[0]
     output_dir.mkdir(parents=True, exist_ok=True)
-    build_migrator_addon(
-        source_dir=MIGRATOR_DIR,
-        output_path=output_dir / f"anki-hanzi-migrator-{build_id}.ankiaddon",
+    build_updater_addon(
+        source_dir=UPDATER_DIR,
+        output_path=output_dir / f"anki-hanzi-updater-{build_id}.ankiaddon",
         build_id=build_id,
         builds=git_values(
             "ANKI_HANZI_BUILDS", "rev-list", "--first-parent", "--reverse", "--abbrev-commit", "--abbrev=7", "HEAD"

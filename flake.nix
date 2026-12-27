@@ -27,7 +27,7 @@
         if pwd != "" && builtins.pathExists (pwd + "/.git/HEAD") then
           builtins.toPath pwd
         else
-          throw "Run nix build --impure from the repository root to include the migrator's local Git history.";
+          throw "Run nix build --impure from the repository root to include the updater's local Git history.";
       projects = forAllSystems (
         system:
         import ./nix/project.nix {
