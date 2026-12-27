@@ -4,8 +4,8 @@ This stateless Anki add-on replaces a Hanzi deck by a newer package and keeps th
 The build packages this directory and adds `build_info.json` with all previous builds and releases.
 The add-on therefore knows all builds up to its own, and recognizes a newer release by its unknown BuildID.
 
-The user interface plans the steps and calls each migration only through `migrations/interface.py`, so both can change independently.
-A migration returns a text and optionally a summary, which the user interface can present as it likes.
+`deck_update.py` plans the steps and calls each migration only through `migrations/interface.py`, so both can change independently.
+A migration returns a detailed text for the report and a short summary for the window.
 Released commits are known from their Git tags, so fetch the tags before building.
 `collection_guard.py` compares everything outside the migrated deck before and after each step, including shared note types, orphaned reviews, and all presets.
 

@@ -8,14 +8,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
-ReportStatus = Literal["ok", "warn", "error"]
+ReportStatus = Literal["ok", "warn", "error", "info"]
 
 
 @dataclass(frozen=True)
 class ReportItem:
     status: ReportStatus
     title: str
-    detail: str
+    detail: str = ""
     details: list[str] = field(default_factory=list)
 
 
@@ -28,6 +28,8 @@ class StepReport:
 
 
 class Migration(Protocol):
+    """Both functions run in the background, so they must not use Anki's windows."""
+
     name: str
     description: str
 

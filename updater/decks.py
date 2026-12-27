@@ -72,7 +72,7 @@ def hanzi_deck_roots() -> list[str]:
         for notetype in collection().models.all_names_and_ids()
         if notetype.name.startswith(HANZI_NOTETYPE_PREFIX)
     }
-    roots = sorted({deck.name.split("::")[0] for deck in collection().decks.all_names_and_ids()})
+    roots = sorted({deck.name.split("::")[0] for deck in collection().decks.all_names_and_ids(include_filtered=False)})
     return [
         root
         for root in roots

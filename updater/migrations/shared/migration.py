@@ -51,6 +51,10 @@ def examples(values: Iterable[object]) -> list[str]:
     return lines[:MAX_EXAMPLES] + [f"... and {len(lines) - MAX_EXAMPLES} more"] * (len(lines) > MAX_EXAMPLES)
 
 
+def learned_cards(count: int) -> str:
+    return f"{count:,} learned card{'' if count == 1 else 's'}"
+
+
 def kind_counts(records: list[Record]) -> str:
     counts = Counter(record.kind for record in records)
     return ", ".join(f"{counts[kind]} {kind}" for kind in KINDS)
@@ -80,24 +84,37 @@ class Plan:
         return [f"{self.learned[old]} -> {self.new[new]}" for old, new in sorted(self.matches.items()) if old != new]
 
     @property
-    def lost_progress_items(self) -> list[ReportItem]:
-        items = [
-            (
-                self.removed,
-                "Removed cards",
-                "learned cards are no longer in the new package. Their progress and reviews are deleted.",
-            ),
-            (
-                self.merged,
-                "Merged cards",
-                "learned cards are now one card with another learned card, whose longer interval is kept.",
-            ),
-        ]
-        return [
-            ReportItem("warn", title, f"{len(cards)} {explanation}", examples(cards))
-            for cards, title, explanation in items
-            if cards
-        ]
+    def report_items(self) -> list[ReportItem]:
+        items = [ReportItem("ok", f"The progress of {learned_cards(len(self.matches))} is kept")]
+        if self.removed:
+            items.append(
+                ReportItem(
+                    "warn",
+                    f"No longer in the deck: {learned_cards(len(self.removed))}",
+                    "Their progress and reviews will be deleted.",
+                    examples(self.removed),
+                )
+            )
+        if self.merged:
+            items.append(
+                ReportItem(
+                    "warn",
+                    f"Merged with another card: {learned_cards(len(self.merged))}",
+                    "The longer interval is kept, and the other progress will be deleted.",
+                    examples(self.merged),
+                )
+            )
+        return items
+
+    @property
+    def details(self) -> list[str]:
+        """The full lists for the text of the report."""
+        lists = {
+            "Removed learned cards, whose progress is deleted": self.removed,
+            "Merged learned cards, of which the longer interval is kept": self.merged,
+            "Learned cards with a new NoteID": self.changed_matches,
+        }
+        return [line for title, cards in lists.items() for line in (f"{title}: {len(cards)}", *cards)]
 
 
 def notetype_problems(records: list[Record], root: str) -> list[str]:
@@ -148,7 +165,7 @@ def plan_migration(apkg_path: str, deck_root: str, match: Matcher) -> Plan:
     if filtered_decks:
         problems.append(
             f"There are cards in filtered decks: {', '.join(sorted(filtered_decks))}. "
-            "Empty these decks in Anki to return the cards to their original decks before migrating."
+            "Empty these decks in Anki to return the cards to their original decks before updating."
         )
     problems.extend(notetype_problems(old_records, deck_root))
 
@@ -176,9 +193,9 @@ def replace_deck(apkg_path: str, deck_root: str, plan: Plan) -> dict[str, Record
 
 def verify(plan: Plan, deck_root: str, preset_id: int, reviews: dict[str, list[Sequence[Any]]]) -> list[str]:
     problems: list[str] = []
-    final = index_by_key(read_deck(deck_root), "Migrated card", problems)
+    final = index_by_key(read_deck(deck_root), "Updated card", problems)
     if final.keys() != plan.new.keys():
-        problems.append("The migrated cards differ from those of the package")
+        problems.append("The updated cards differ from those of the package")
         return problems
 
     old_key_by_new = {new: old for old, new in plan.matches.items()}
@@ -217,28 +234,19 @@ class DeckMigration:
             preset_id_by_name(preset_name)
             plan = plan_migration(apkg_path, deck_root, self.match)
         except MigrationError as error:
-            return StepReport(success=False, text=str(error))
+            return StepReport(success=False, text=str(error), items=[ReportItem("error", str(error))])
 
-        changed = plan.changed_matches
-        items = [
-            *plan.lost_progress_items,
-            ReportItem("ok", "Current deck", f"{deck_root}: {kind_counts(plan.old_records)}, preset {preset_name}"),
-            ReportItem("ok", "New package", f"{Path(apkg_path).name}: {kind_counts(list(plan.new.values()))}"),
-            ReportItem(
-                "warn" if changed else "ok",
-                "Learned cards",
-                f"{len(plan.matches)} of {len(plan.learned)} learned cards are in the new package, "
-                f"{len(changed)} of them with a new NoteID.",
-                examples(changed),
-            ),
-            ReportItem(
-                "error" if plan.problems else "ok",
-                "Result",
-                "The migration is not possible." if plan.problems else "The migration is possible.",
-                examples(plan.problems),
-            ),
+        lines = [
+            self.description,
+            f"Current deck: {deck_root}, {kind_counts(plan.old_records)}, preset {preset_name}",
+            f"New package: {Path(apkg_path).name}, {kind_counts(list(plan.new.values()))}",
+            f"Learned cards: {len(plan.learned)}, {len(plan.matches)} of them keep their progress",
+            *plan.details,
+            f"Problems: {len(plan.problems)}",
+            *plan.problems,
         ]
-        return report(items, success=not plan.problems, details=[*plan.removed, *plan.merged, *changed, *plan.problems])
+        items = [ReportItem("error", problem) for problem in plan.problems[:MAX_EXAMPLES]] or plan.report_items
+        return StepReport(success=not plan.problems, text="\n".join(lines), items=items)
 
     def apply(self, *, apkg_path: str, deck_root: str, preset_name: str) -> StepReport:
         savepoint = False
@@ -246,7 +254,7 @@ class DeckMigration:
             preset_id = preset_id_by_name(preset_name)
             plan = plan_migration(apkg_path, deck_root, self.match)
             if plan.problems:
-                raise MigrationError("The migration is not possible:\n" + "\n".join(plan.problems))
+                raise MigrationError("The update is not possible:\n" + "\n".join(plan.problems))
             reviews = {key: read_reviews(plan.learned[key].card["id"]) for key in plan.matches}
 
             imported = replace_deck(apkg_path, deck_root, plan)
@@ -273,31 +281,19 @@ class DeckMigration:
             if savepoint:
                 database().execute("rollback to savepoint hanzi_migration")
                 database().execute("release savepoint hanzi_migration")
-            return StepReport(success=False, text="The migration failed.\n\n" + error)
+            return StepReport(success=False, text="The update failed.\n\n" + error)
 
-        changed = plan.changed_matches
-        items = [
-            ReportItem(
-                "error" if problems else "ok",
-                "Verification",
-                "The migrated deck needs attention." if problems else "The migrated deck is complete.",
-                examples(problems),
-            ),
-            ReportItem(
-                "warn" if changed else "ok",
-                "Learned cards",
-                f"The progress of {len(plan.matches)} cards was transferred, {len(changed)} of them have a new NoteID.",
-                examples(changed),
-            ),
-            *plan.lost_progress_items,
-            ReportItem("ok", "Review history", f"{sum(map(len, reviews.values()))} reviews were transferred."),
-            ReportItem("ok", "New cards", f"{len(plan.new) - len(plan.matches)} cards are new or not learned."),
+        lines = [
+            f"Transferred cards: {len(plan.matches)}",
+            f"Transferred reviews: {sum(map(len, reviews.values()))}",
+            f"New or not learned cards: {len(plan.new) - len(plan.matches)}",
+            *plan.details,
+            f"Problems: {len(problems)}",
+            *problems,
         ]
-        return report(items, success=not problems, details=[*plan.removed, *plan.merged, *changed, *problems])
-
-
-def report(items: list[ReportItem], *, success: bool, details: list[str]) -> StepReport:
-    lines = [f"{item.title}: {item.detail}" for item in items]
-    if details:
-        lines += ["", "Details:", *details]
-    return StepReport(success=success, text="\n".join(lines), items=items)
+        item = (
+            ReportItem("error", "The updated deck is not complete", details=examples(problems))
+            if problems
+            else ReportItem("ok", f"The progress of {learned_cards(len(plan.matches))} was transferred and verified")
+        )
+        return StepReport(success=not problems, text="\n".join(lines), items=[item])

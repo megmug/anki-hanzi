@@ -11,7 +11,6 @@ from typing import Any
 
 from anki.decks import DeckConfigId, DeckId
 from anki.models import NotetypeId
-from aqt import mw
 
 from .records import MigrationError, Record, collection, database, deck_ids_under, id_list
 
@@ -41,11 +40,7 @@ def read_reviews(card_id: int) -> list[Sequence[Any]]:
 
 
 def remove_deck(root: str) -> None:
-    mw.progress.start(label="Deleting old Hanzi deck...", immediate=True)
-    try:
-        collection().decks.remove([deck_id_by_name(root)])
-    finally:
-        mw.progress.finish()
+    collection().decks.remove([deck_id_by_name(root)])
 
 
 def remove_notetypes(names_by_id: dict[int, str]) -> None:
@@ -57,20 +52,9 @@ def remove_notetypes(names_by_id: dict[int, str]) -> None:
 
 def import_package(apkg_path: str) -> None:
     from anki.import_export_pb2 import ImportAnkiPackageOptions, ImportAnkiPackageRequest
-    from aqt.operations import on_op_finished
 
     options = ImportAnkiPackageOptions(with_scheduling=False, with_deck_configs=False)
-    mw.progress.start(label="Importing Hanzi package...", immediate=True)
-    try:
-        result = collection().import_anki_package(ImportAnkiPackageRequest(package_path=apkg_path, options=options))
-    finally:
-        mw.progress.finish()
-
-    try:
-        on_op_finished(mw, result, None)
-    # The import is done at this point. Failing to refresh the window must not stop the migration.
-    except Exception:  # noqa: BLE001, S110
-        pass
+    collection().import_anki_package(ImportAnkiPackageRequest(package_path=apkg_path, options=options))
 
 
 def suspend_cards(card_ids: Iterable[int]) -> None:

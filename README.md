@@ -44,20 +44,19 @@ Therefore, each release comes with an Anki add-on, the updater, which replaces y
 
 The add-on needs Anki on a computer, because phones and tablets do not support add-ons.
 
-1. Sync all your devices, then export a full `.colpkg` backup.
+1. Sync all your devices.
 2. Update the add-on with *Tools → Anki Hanzi Updater → Update Add-on...*, and restart Anki.
    If you do not have this menu item yet, download the add-on from [GitHub Releases](https://github.com/megmug/anki-hanzi/releases), and install it with *Tools → Add-ons → Install from file...*.
-3. Download the APKG from the same release.
-4. Start *Tools → Anki Hanzi Updater → Update Deck...*, and select your deck and the downloaded APKG.
-5. If you update from a much older version, the add-on may ask for packages in between, and links the download page of each.
-6. Review the report, and apply the update.
-   Nothing changes before you confirm.
-7. Sync again.
+3. Start *Tools → Anki Hanzi Updater → Update Deck...*.
+   The add-on downloads the new deck, and shows what happens to your learning progress.
+4. Confirm the update.
+   Nothing changes before that, and Anki creates a backup first.
+5. Sync again.
    Anki asks for a full sync, so upload the collection from the computer, and download it on your other devices.
 
 The updater transfers the schedule and reviews of every learned card, and suspends all others.
 If two learned cards became one, it keeps the longer interval.
-If a learned card is no longer in the deck, its progress is lost, so the report lists these cards before you confirm.
+If a learned card is no longer in the deck, its progress is lost, so the add-on lists these cards before you confirm.
 At the end, the updater checks that everything was transferred, and that your other decks are unchanged.
 
 ## Build
@@ -80,6 +79,7 @@ nix build --impure
 
 The directory `result/` then contains the APKG, the updater add-on, and a `build_report.json`.
 The names contain the BuildID, which is the hash of the current commit.
+To update an existing deck to your own build, install this add-on, and select the APKG with *Update Deck... → Use a File...*.
 
 `--impure` lets the build read the local Git history, because the updater contains the BuildIDs of all previous commits and the tags of their releases.
 Use a full Git checkout with its tags, not a shallow clone or source archive, and add new source files to Git before building.
