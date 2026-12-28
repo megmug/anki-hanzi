@@ -34,7 +34,16 @@ from . import decks
 from .addon_update import install_release
 from .collection_guard import compare_unrelated_database, snapshot_unrelated_database
 from .migrations import ReportItem, StepReport
-from .releases import File, GitHubError, Release, download, read_release, version_of
+from .releases import (
+    File,
+    GitHubError,
+    Release,
+    download,
+    read_release,
+    read_releases,
+    releases_between,
+    version_of,
+)
 from .route import Route, Step, build_info, plan_route
 
 T = TypeVar("T")
@@ -49,17 +58,15 @@ class Update:
     route: Route
     # The packages that are not on this computer yet, by their build.
     downloads: dict[str, File]
-    # The latest release, unless the user selected a package.
-    release: Release | None = None
+    # The releases on GitHub, newest first, or none if the user selected a package without internet.
+    releases: list[Release]
 
 
-def _plan_update(source: str | None, target: str | None, release: Release | None = None) -> Update:
+def _plan_update(source: str | None, target: str | None, releases: list[Release]) -> Update:
     route = plan_route(source, target)
-    names = {step.to_build: build_info().releases.get(step.to_build) for step in route.steps if step.to_build != target}
+    names = {step.to_build: build_info().releases[step.to_build] for step in route.steps if step.to_build != target}
     downloads = {build: read_release(name).deck for build, name in names.items()}
-    if release and target:
-        downloads[target] = release.deck
-    return Update(source, target, route, downloads, release)
+    return Update(source, target, route, downloads, releases)
 
 
 def _digest(path: str) -> str:
@@ -130,11 +137,25 @@ def _item_widget(item: ReportItem) -> QWidget:
     return widget
 
 
+def _changelog_widget(release: Release) -> QWidget:
+    # The first line is the title.
+    title, _, changes = release.notes.partition("\n")
+    widget = QWidget()
+    layout = QVBoxLayout(widget)
+    layout.setContentsMargins(0, 4, 0, 4)
+    layout.addWidget(QLabel(f"<b>{html.escape(title.lstrip('# '))}</b>"))
+    text = QLabel(changes)
+    text.setTextFormat(Qt.TextFormat.MarkdownText)
+    text.setWordWrap(True)
+    layout.addWidget(text)
+    return widget
+
+
 class UpdateDeckWindow(QDialog):
     def __init__(self, deck_root: str) -> None:
         super().__init__(mw)
         self.setWindowTitle("Update Deck")
-        self.resize(560, 360)
+        self.resize(600, 560)
         self._deck_root = deck_root
         self._folder = tempfile.TemporaryDirectory(prefix="hanzi-updater-", ignore_cleanup_errors=True)
         self._is_open = True
@@ -163,6 +184,7 @@ class UpdateDeckWindow(QDialog):
         title: str,
         items: Sequence[ReportItem] = (),
         *,
+        changelogs: Sequence[Release] = (),
         left: Sequence[Button] = (),
         right: Sequence[Button] = (),
         progress: QProgressBar | None = None,
@@ -180,6 +202,10 @@ class UpdateDeckWindow(QDialog):
         rows.setContentsMargins(0, 0, 0, 0)
         for item in items:
             rows.addWidget(_item_widget(item))
+        if changelogs:
+            rows.addWidget(QLabel("<h3>What's new</h3>"))
+        for release in changelogs:
+            rows.addWidget(_changelog_widget(release))
         rows.addStretch(1)
         scroll = QScrollArea()
         scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -247,41 +273,27 @@ class UpdateDeckWindow(QDialog):
         self._run(self._plan_release, self._offer_update)
 
     def _plan_release(self) -> Update:
-        source, release = decks.read_deck_build(self._deck_root).build_id, read_release()
-        builds = list(build_info().builds)
-        if release.is_newer_than_addon or (source in builds and builds.index(source) >= builds.index(release.build_id)):
-            return Update(source, release.build_id, Route(), {}, release)
-        return _plan_update(source, release.build_id, release)
+        source, releases = decks.read_deck_build(self._deck_root).build_id, read_releases()
+        release = releases[0]
+        if release.is_newer_than_addon or not releases_between(source, release.build_id, releases):
+            return Update(source, release.build_id, Route(), {}, releases)
+        update = _plan_update(source, release.build_id, releases)
+        return replace(update, downloads={**update.downloads, release.build_id: release.deck})
 
     def _offer_update(self, update: Update) -> None:
-        release = update.release
-        assert release is not None
-        current = ReportItem("info", f"Your deck: {self._deck_root}", version_of(update.source, [release]))
-        use_file = ("Use a File...", self._select_file)
-        new_version = version_of(update.target, [release])
-        if release.is_newer_than_addon:
-            self._show(
-                "Update the add-on first",
-                [
-                    current,
-                    ReportItem("info", "New version", new_version),
-                    ReportItem("info", "The new version needs a newer version of this add-on"),
-                ],
-                left=[use_file],
-                right=[("Cancel", self.reject), ("Update Add-on", lambda: self._update_addon(release))],
-            )
-        elif update.route.problem:
+        if update.route.problem:
             self._show_problem(update.route.problem)
-        elif not update.route.steps:
-            self._show(
-                "Your deck is up to date",
-                [replace(current, status="ok")],
-                left=[use_file],
-                right=[("Close", self.reject)],
-            )
-        else:
+            return
+        assert update.target is not None
+        use_file = ("Use a File...", self._select_file)
+        current = ReportItem("info", f"Your deck: {self._deck_root}", version_of(update.source, update.releases))
+        new = ReportItem("info", "New version", version_of(update.target, update.releases))
+        new_releases = releases_between(update.source, update.target, update.releases)
+        if update.route.steps:
             size = sum(file.size for file in update.downloads.values())
-            items = [current, ReportItem("info", "New version", f"{new_version}, {size / 1e6:.0f} MB")]
+            check = f"Download and Check ({size / 1e6:.0f} MB)" if size else "Check"
+            is_same = update.source == update.target
+            items = [current] if is_same else [current, new]
             if self._syncs:
                 items.append(
                     ReportItem(
@@ -291,10 +303,25 @@ class UpdateDeckWindow(QDialog):
                     )
                 )
             self._show(
-                "There is a new version of your deck",
+                "Your deck already has this version" if is_same else "There is a new version of your deck",
                 items,
+                changelogs=[release for release in new_releases if release.notes],
                 left=[use_file],
-                right=[("Cancel", self.reject), ("Download and Check", lambda: self._download(update))],
+                right=[("Cancel", self.reject), (check, lambda: self._download(update))],
+            )
+        elif new_releases:
+            self._show(
+                "Update the add-on first",
+                [current, new, ReportItem("info", "The new version needs a newer version of this add-on")],
+                left=[use_file],
+                right=[("Cancel", self.reject), ("Update Add-on", lambda: self._update_addon(update.releases[0]))],
+            )
+        else:
+            self._show(
+                "Your deck is up to date",
+                [replace(current, status="ok")],
+                left=[use_file],
+                right=[("Close", self.reject)],
             )
 
     def _update_addon(self, release: Release) -> None:
@@ -317,18 +344,20 @@ class UpdateDeckWindow(QDialog):
             return
 
         def plan() -> Update:
-            source = decks.read_deck_build(self._deck_root).build_id
-            return _plan_update(source, decks.read_package_build(path).build_id)
+            source, target = decks.read_deck_build(self._deck_root).build_id, decks.read_package_build(path).build_id
+            try:
+                releases = read_releases()
+            # Only the changelogs are missing then, so that a package can be used without internet.
+            except GitHubError:
+                releases = []
+            return _plan_update(source, target, releases)
 
-        def start(update: Update) -> None:
-            if update.route.problem:
-                self._show_problem(update.route.problem)
-                return
+        def offer(update: Update) -> None:
             self._packages = {str(update.target): path}
-            self._download(update)
+            self._offer_update(update)
 
         self._show_progress("Reading the package...")
-        self._run(plan, start)
+        self._run(plan, offer)
 
     def _download(self, update: Update) -> None:
         self._steps = list(update.route.steps)

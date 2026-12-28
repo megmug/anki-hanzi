@@ -10,7 +10,7 @@ from aqt.operations import QueryOp
 from aqt.qt import QMessageBox
 from aqt.utils import showInfo, showWarning
 
-from .releases import Release, download, read_release
+from .releases import Release, download, read_releases
 
 
 def _show_error(exc: Exception) -> None:
@@ -18,7 +18,7 @@ def _show_error(exc: Exception) -> None:
 
 
 def update_addon() -> None:
-    QueryOp(parent=mw, op=lambda _: read_release(), success=_offer_release).failure(
+    QueryOp(parent=mw, op=lambda _: read_releases()[0], success=_offer_release).failure(
         _show_error
     ).without_collection().with_progress("Looking for a new release...").run_in_background()
 
