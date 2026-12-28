@@ -31,7 +31,7 @@ from aqt.qt import (
 from aqt.utils import showText, showWarning
 
 from . import decks
-from .addon_update import install_release
+from .addon_update import install_addon
 from .collection_guard import compare_unrelated_database, snapshot_unrelated_database
 from .migrations import ReportItem, StepReport
 from .releases import (
@@ -310,12 +310,7 @@ class UpdateDeckWindow(QDialog):
                 right=[("Cancel", self.reject), (check, lambda: self._download(update))],
             )
         elif new_releases:
-            self._show(
-                "Update the add-on first",
-                [current, new, ReportItem("info", "The new version needs a newer version of this add-on")],
-                left=[use_file],
-                right=[("Cancel", self.reject), ("Update Add-on", lambda: self._update_addon(update.releases[0]))],
-            )
+            self._update_addon(update.releases[0])
         else:
             self._show(
                 "Your deck is up to date",
@@ -325,8 +320,26 @@ class UpdateDeckWindow(QDialog):
             )
 
     def _update_addon(self, release: Release) -> None:
-        self.accept()
-        install_release(release)
+        """Install the add-on of the release, which knows how to update to its deck."""
+
+        def install(addon: bytes) -> None:
+            self._show_progress("Updating the add-on...", can_cancel=False)
+            self._run(lambda: install_addon(addon), lambda _: show_success())
+
+        def show_success() -> None:
+            self._show(
+                "Restart Anki to continue",
+                [
+                    ReportItem("ok", "The add-on was updated", version_of(release.build_id, [release])),
+                    ReportItem(
+                        "info", 'Choose "Update Deck..." again after the restart', "Your deck has not changed yet."
+                    ),
+                ],
+                right=[("Close", self.accept)],
+            )
+
+        self._show_progress("Downloading the new version of the add-on...")
+        self._run(lambda: download(release.addon), install)
 
     def _show_problem(self, problem: str) -> None:
         self._show(

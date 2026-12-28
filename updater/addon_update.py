@@ -10,11 +10,20 @@ from aqt.operations import QueryOp
 from aqt.qt import QMessageBox
 from aqt.utils import showInfo, showWarning
 
-from .releases import Release, download, read_releases
+from .releases import GitHubError, Release, download, read_releases, version_of
+from .route import build_info
+
+
+def install_addon(addon: bytes) -> None:
+    """Replace the files of this add-on. The loaded code stays the same until Anki restarts."""
+    result = mw.addonManager.install(io.BytesIO(addon))
+    if isinstance(result, InstallError):
+        raise ValueError(f"Anki cannot install the add-on: {result.errmsg}")  # noqa: TRY004
 
 
 def _show_error(exc: Exception) -> None:
-    showWarning(f"The update failed. Check your internet connection, and try again.\n\n{exc}")
+    hint = " Check your internet connection, and try again." if isinstance(exc, GitHubError) else ""
+    showWarning(f"The update failed.{hint}\n\n{exc}")
 
 
 def update_addon() -> None:
@@ -28,28 +37,24 @@ def _offer_release(release: Release) -> None:
         showInfo("This add-on is up to date.")
         return
     answer = showInfo(
-        f"There is a new release:\n\n{release.notes}\n\n"
-        "Update the add-on now? Your deck stays the same until you update it, too.",
+        "There is a new version of this add-on.\n\n"
+        f"Your add-on: {version_of(build_info().build_id)}\n"
+        f"New version: {version_of(release.build_id, [release])}\n\n"
+        "Update it now? Your deck stays the same until you update it, too.",
         title="Update Add-on",
-        textFormat="markdown",
         customBtns=[QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No],
     )
     if answer == QMessageBox.StandardButton.Yes:
-        install_release(release)
+        _install_release(release)
 
 
-def install_release(release: Release) -> None:
-    QueryOp(parent=mw, op=lambda _: download(release.addon), success=_install).failure(
+def _install_release(release: Release) -> None:
+    QueryOp(parent=mw, op=lambda _: install_addon(download(release.addon)), success=lambda _: _show_success()).failure(
         _show_error
     ).without_collection().with_progress("Downloading...").run_in_background()
 
 
-def _install(addon: bytes) -> None:
-    # Anki replaces the files of this add-on, but the loaded code stays the same until a restart.
-    result = mw.addonManager.install(io.BytesIO(addon))
-    if isinstance(result, InstallError):
-        showWarning(f"The update failed:\n\n{result.errmsg}")
-        return
+def _show_success() -> None:
     showInfo(
         "The add-on was updated. **Restart Anki** to use it.\n\n"
         "To update your deck too, choose *Tools → Anki Hanzi Updater → Update Deck...* after the restart.",

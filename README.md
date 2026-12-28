@@ -45,10 +45,12 @@ Therefore, each release comes with an Anki add-on, the updater, which replaces y
 The add-on needs Anki on a computer, because phones and tablets do not support add-ons.
 
 1. Sync all your devices.
-2. Update the add-on with *Tools → Anki Hanzi Updater → Update Add-on...*, and restart Anki.
+2. Start *Tools → Anki Hanzi Updater → Update Deck...*.
    If you do not have this menu item yet, download the add-on from [GitHub Releases](https://github.com/megmug/anki-hanzi/releases), and install it with *Tools → Add-ons → Install from file...*.
-3. Start *Tools → Anki Hanzi Updater → Update Deck...*.
-   The add-on downloads the new deck, and shows what happens to your learning progress.
+   If there is a newer version of the add-on, it installs that one first.
+   Restart Anki then, and start the update again.
+3. Read what is new, and download the deck.
+   The add-on then shows what happens to your learning progress.
 4. Confirm the update.
    Nothing changes before that, and Anki creates a backup first.
 5. Sync again.
