@@ -13,7 +13,8 @@ from .migrations import PACKAGES, Migration
 @dataclass(frozen=True)
 class BuildInfo:
     build_id: str
-    builds: list[str]
+    # The commit times by build, oldest first.
+    builds: dict[str, int]
     releases: dict[str, str]
 
 
@@ -35,7 +36,7 @@ class Route:
 
 @cache
 def build_info() -> BuildInfo:
-    """Return the build of this add-on, all builds up to it, oldest first, and the names of the released ones."""
+    """Return the build of this add-on, all builds up to it, and the names of the released ones."""
     return BuildInfo(**json.loads((Path(__file__).parent / "build_info.json").read_text(encoding="utf-8")))
 
 

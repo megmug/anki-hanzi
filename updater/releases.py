@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from anki.httpclient import HttpClient
@@ -34,6 +34,12 @@ class Release:
     @property
     def build_id(self) -> str:
         return self.name.rpartition("-")[2]
+
+    @property
+    def time(self) -> int:
+        return int(
+            datetime.strptime(self.name.rpartition("-")[0], "anki-hanzi-%Y%m%d-%H%M%S").replace(tzinfo=UTC).timestamp()
+        )
 
     @property
     def is_newer_than_addon(self) -> bool:
@@ -79,10 +85,18 @@ def download(file: File, on_progress: Callable[[int], None] | None = None) -> by
     return content
 
 
-def version_of(build_id: str | None, release_name: str | None = None) -> str:
-    """Describe a build by the date of its release, such as December 25, 2026."""
-    name = release_name or build_info().releases.get(build_id or "")
-    if name is None:
-        return f"build {build_id or 'unknown'}"
-    date = datetime.strptime(name.split("-")[2], "%Y%m%d")
+def format_date(time: int) -> str:
+    """Format a time as a date such as December 25, 2026, in UTC like the names of the releases."""
+    date = datetime.fromtimestamp(time, UTC)
     return f"{date:%B} {date.day}, {date.year}"
+
+
+def version_of(build_id: str | None, releases: Sequence[Release] = ()) -> str:
+    """Describe a build such as December 25, 2026 (build 425f185)."""
+    time = _times(releases).get(build_id or "")
+    return f"{format_date(time)} (build {build_id})" if time else f"Build {build_id or 'unknown'}"
+
+
+def _times(releases: Sequence[Release]) -> dict[str, int]:
+    # The names of old releases contain the time of their publication, so prefer the commit times.
+    return {release.build_id: release.time for release in releases} | build_info().builds

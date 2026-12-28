@@ -248,7 +248,7 @@ class UpdateDeckWindow(QDialog):
 
     def _plan_release(self) -> Update:
         source, release = decks.read_deck_build(self._deck_root).build_id, read_release()
-        builds = build_info().builds
+        builds = list(build_info().builds)
         if release.is_newer_than_addon or (source in builds and builds.index(source) >= builds.index(release.build_id)):
             return Update(source, release.build_id, Route(), {}, release)
         return _plan_update(source, release.build_id, release)
@@ -256,9 +256,9 @@ class UpdateDeckWindow(QDialog):
     def _offer_update(self, update: Update) -> None:
         release = update.release
         assert release is not None
-        current = ReportItem("info", f"Your deck: {self._deck_root}", version_of(update.source))
+        current = ReportItem("info", f"Your deck: {self._deck_root}", version_of(update.source, [release]))
         use_file = ("Use a File...", self._select_file)
-        new_version = version_of(update.target, release.name)
+        new_version = version_of(update.target, [release])
         if release.is_newer_than_addon:
             self._show(
                 "Update the add-on first",

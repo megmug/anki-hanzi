@@ -98,8 +98,8 @@ let
           exit 1
         fi
         mkdir "$out"
-        git -c safe.directory="$src" -C "$src" rev-list \
-          --first-parent --reverse --abbrev-commit --abbrev=7 \
+        git -c safe.directory="$src" -C "$src" log \
+          --first-parent --reverse --abbrev=7 --format="%h %ct" \
           "${buildRevision}" > "$out/builds"
         git -c safe.directory="$src" -C "$src" tag \
           --list "anki-hanzi-*" --merged "${buildRevision}" > "$out/releases"

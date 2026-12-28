@@ -31,13 +31,14 @@ def build_updater_addon(
     source_dir: Path,
     output_path: Path,
     build_id: str,
-    builds: list[str],
+    builds: dict[str, int],
     release_names: list[str],
     timestamp: int,
 ) -> None:
-    check_migrations(source_dir / "migrations", builds)
+    check_migrations(source_dir / "migrations", list(builds))
     build_info = {
         "build_id": build_id,
+        # The commit time of each build, oldest first.
         "builds": builds,
         # A release is named after the date and hash of its commit.
         "releases": {name.rsplit("-", 1)[-1]: name for name in release_names},
@@ -50,6 +51,6 @@ def build_updater_addon(
         common.write_to_zip(
             archive,
             "build_info.json",
-            (json.dumps(build_info, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+            (json.dumps(build_info, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
             timestamp,
         )

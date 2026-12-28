@@ -6,6 +6,7 @@ import io
 import os
 import subprocess
 import zipfile
+from itertools import batched
 from pathlib import Path
 from typing import Any
 
@@ -71,14 +72,15 @@ def build_package(config_path: Path, output_dir: Path, timestamp: int) -> dict[s
         entries_by_card_type["Write"] = [entry for entry in candidates["Write"] if is_writable_hanzi(entry.simplified)]
 
     build_id = git_values("ANKI_HANZI_BUILD_ID", "rev-parse", "--short=7", "HEAD")[0]
+    builds = git_values(
+        "ANKI_HANZI_BUILDS", "log", "--first-parent", "--reverse", "--abbrev=7", "--format=%h %ct", "HEAD"
+    )
     output_dir.mkdir(parents=True, exist_ok=True)
     build_updater_addon(
         source_dir=UPDATER_DIR,
         output_path=output_dir / f"anki-hanzi-updater-{build_id}.ankiaddon",
         build_id=build_id,
-        builds=git_values(
-            "ANKI_HANZI_BUILDS", "rev-list", "--first-parent", "--reverse", "--abbrev-commit", "--abbrev=7", "HEAD"
-        ),
+        builds={build: int(time) for build, time in batched(builds, 2, strict=True)},
         release_names=git_values("ANKI_HANZI_RELEASES", "tag", "--list", "anki-hanzi-*", "--merged", "HEAD"),
         timestamp=timestamp,
     )

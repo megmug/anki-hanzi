@@ -7,6 +7,7 @@ from aqt.qt import QAction, QMenu, QMessageBox
 
 from .addon_update import update_addon
 from .deck_update import update_deck
+from .releases import format_date
 from .route import build_info
 
 
@@ -15,7 +16,7 @@ def show_about() -> None:
     QMessageBox.information(
         mw,
         "About Anki Hanzi Updater",
-        f"Build: {info.build_id}\nKnown builds: {len(info.builds)}, {len(info.releases)} of them released",
+        f"Build: {info.build_id}\nDate: {format_date(info.builds[info.build_id])}",
     )
 
 
