@@ -31,7 +31,6 @@ function observeWriterSize(writers) {
   if (typeof ResizeObserver === "undefined") return;
   if (writerResizeObserver) writerResizeObserver.disconnect();
   var space = document.querySelector(".writer-canvas-space");
-  var targets = document.getElementById("character-target-div");
   var observer = new ResizeObserver(function () {
     if (!cardRuntime.isActive()) {
       observer.disconnect();
@@ -43,14 +42,8 @@ function observeWriterSize(writers) {
     charHW = charWidth = charHeight = size;
     setWriterSurfaceSize(size);
     // Resize existing writers so rotating the screen preserves the active quiz.
-    writers.forEach(function (writer, index) {
-      if (writer) {
-        writer.updateDimensions({ width: size, height: size });
-      } else if (targets.children[index]) {
-        var target = targets.children[index];
-        target.style.width = target.style.height = size + "px";
-        target.style.fontSize = target.style.lineHeight = size + "px";
-      }
+    writers.forEach(function (writer) {
+      writer.updateDimensions({ width: size, height: size });
     });
   });
   observer.observe(space);

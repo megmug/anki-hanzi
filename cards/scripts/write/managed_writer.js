@@ -44,7 +44,7 @@ function createCardWriter(target, character, options) {
 
 function disposeWriters(writers) {
   writers.forEach(function (writer) {
-    if (writer) writer.dispose();
+    writer.dispose();
   });
   writers.length = 0;
 }

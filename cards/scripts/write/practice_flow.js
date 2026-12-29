@@ -24,59 +24,47 @@ function doPractice() {
       div.id = "div" + characterIndex;
       var hanzi = characters[characterIndex];
 
-      if (isHanzi(hanzi)) {
-        div.innerHTML = grid_data;
-        div.children[0].id = "grid-background-target" + characterIndex;
-        drawGrid.appendChild(div);
-        setStrokeColor(characterIndex);
-        var writer = createCardWriter(
-          "grid-background-target" + characterIndex,
-          hanzi,
-          {
-            onLoadCharDataSuccess: function (data) {
-              if (!cardRuntime.isActive()) return;
-              document.getElementById("ch_load_status").style.color = "#4caf50";
-              quizScore.setTotalStrokes(characterIndex, data.strokes.length);
-            },
-            onLoadCharDataError: function (reason) {
-              if (!cardRuntime.isActive()) return;
-              document.getElementById("ch_load_status").style.color = "#ea2322";
-              console.error("HanziWriter data missing for:", hanzi, reason);
-            },
-
-            width: charWidth,
-            height: charHeight,
-            showCharacter: false,
-            showOutline: WRITE_SETTINGS.show_outline,
-            highlightOnComplete: true,
-            highlightCompleteColor: stroke_color,
-            drawingWidth: strokeWidth,
-            strokeColor: stroke_color,
-            outlineColor: outline_color,
-            drawingColor: drawing_color,
-            strokeHighlightSpeed: WRITE_SETTINGS.hint_animation_speed,
-            showHintAfterMisses: strokeAfterMisses,
-            leniency: strokeLeniency,
-            acceptBackwardsStrokes: WRITE_SETTINGS.accept_backwards_strokes,
-            markStrokeCorrectAfterMisses: false,
-            padding: 5,
-            charDataLoader: bundleCharDataLoader,
+      div.innerHTML = grid_data;
+      div.children[0].id = "grid-background-target" + characterIndex;
+      drawGrid.appendChild(div);
+      setStrokeColor(characterIndex);
+      var writer = createCardWriter(
+        "grid-background-target" + characterIndex,
+        hanzi,
+        {
+          onLoadCharDataSuccess: function (data) {
+            if (!cardRuntime.isActive()) return;
+            document.getElementById("ch_load_status").style.color = "#4caf50";
+            quizScore.setTotalStrokes(characterIndex, data.strokes.length);
           },
-        );
+          onLoadCharDataError: function (reason) {
+            if (!cardRuntime.isActive()) return;
+            document.getElementById("ch_load_status").style.color = "#ea2322";
+            console.error("HanziWriter data missing for:", hanzi, reason);
+          },
 
-        writerQuiz(writer, characterIndex);
-        hanziWriterList.push(writer);
-      } else {
-        div.style.fontSize = charHeight + "px";
-        div.style.lineHeight = charHeight + "px";
-        div.style.textAlign = "center";
-        div.style.width = charWidth + "px";
-        div.style.height = charHeight + "px";
-        div.textContent = hanzi;
-        drawGrid.appendChild(div);
-        quizScore.setTotalStrokes(characterIndex, 0);
-        hanziWriterList.push(null);
-      }
+          width: charWidth,
+          height: charHeight,
+          showCharacter: false,
+          showOutline: WRITE_SETTINGS.show_outline,
+          highlightOnComplete: true,
+          highlightCompleteColor: stroke_color,
+          drawingWidth: strokeWidth,
+          strokeColor: stroke_color,
+          outlineColor: outline_color,
+          drawingColor: drawing_color,
+          strokeHighlightSpeed: WRITE_SETTINGS.hint_animation_speed,
+          showHintAfterMisses: strokeAfterMisses,
+          leniency: strokeLeniency,
+          acceptBackwardsStrokes: WRITE_SETTINGS.accept_backwards_strokes,
+          markStrokeCorrectAfterMisses: false,
+          padding: 5,
+          charDataLoader: bundleCharDataLoader,
+        },
+      );
+
+      writerQuiz(writer, characterIndex);
+      hanziWriterList.push(writer);
     })(i);
   }
 
@@ -87,7 +75,7 @@ function doPractice() {
     hintButton.onclick = function () {
       var currentIndex = getCurrentHanziNum();
       var writer = hanziWriterList[currentIndex];
-      if (!writer || quizScore.isComplete()) {
+      if (quizScore.isComplete()) {
         return;
       }
 
