@@ -93,8 +93,7 @@ let
       '';
 
   hanzi-apkg = pkgs.stdenvNoCC.mkDerivation {
-    pname = "anki-hanzi-custom-apkg";
-    version = "2025-local";
+    name = "anki-hanzi";
     src = ../.;
     nativeBuildInputs = [ pythonEnv ];
 
