@@ -20,8 +20,6 @@ What you get:
 - Updates keep your learning progress, using the [updater add-on](#updating).
 - Your own selection of words and settings, if you [build the deck yourself](deck_inputs/README.md).
 
-![Tapping 电 in 电话 (telephone) shows the dictionary entry of the character](docs/character-entry.png)
-
 ## How To Use
 
 This deck is not intended to replace immersion or other established methods of acquiring Chinese, and it cannot provide meaningful reading comprehension, listening comprehension, or production ability by itself.
