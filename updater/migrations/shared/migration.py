@@ -5,6 +5,7 @@ Used by: from_0c27e4d, to_0c27e4d
 
 from __future__ import annotations
 
+import re
 import traceback
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Sequence
@@ -25,6 +26,7 @@ from .records import (
     read_package,
 )
 from .transfer import (
+    add_tag,
     deck_id_by_name,
     delete_reviews,
     import_package,
@@ -51,8 +53,12 @@ def examples(values: Iterable[object]) -> list[str]:
     return lines[:MAX_EXAMPLES] + [f"... and {len(lines) - MAX_EXAMPLES} more"] * (len(lines) > MAX_EXAMPLES)
 
 
+def cards(count: int, kind: str = "") -> str:
+    return f"{count:,} {kind}card{'' if count == 1 else 's'}"
+
+
 def learned_cards(count: int) -> str:
-    return f"{count:,} learned card{'' if count == 1 else 's'}"
+    return cards(count, "learned ")
 
 
 def kind_counts(records: list[Record]) -> str:
@@ -77,6 +83,10 @@ class Plan:
     # Learned cards whose progress is lost, because the new package does not contain them or merges them with another one.
     removed: list[str]
     merged: list[str]
+    # The new cards for each tag that the user or Anki added, whether the cards are learned or not.
+    tags: dict[str, set[str]]
+    # Cards with such tags that the new package does not contain.
+    removed_tags: list[str]
     problems: list[str]
 
     @property
@@ -86,6 +96,8 @@ class Plan:
     @property
     def report_items(self) -> list[ReportItem]:
         items = [ReportItem("ok", f"The progress of {learned_cards(len(self.matches))} is kept")]
+        if self.tags:
+            items.append(ReportItem("ok", f"Your tags on {cards(self.tagged_count)} are kept", self.tag_summary))
         if self.removed:
             items.append(
                 ReportItem(
@@ -104,7 +116,24 @@ class Plan:
                     examples(self.merged),
                 )
             )
+        if self.removed_tags:
+            items.append(
+                ReportItem(
+                    "warn",
+                    f"No longer in the deck: {cards(len(self.removed_tags))} with your tags",
+                    "These tags will be deleted.",
+                    examples(self.removed_tags),
+                )
+            )
         return items
+
+    @property
+    def tagged_count(self) -> int:
+        return len(set[str]().union(*self.tags.values()))
+
+    @property
+    def tag_summary(self) -> str:
+        return ", ".join(examples(f"{tag} ({len(keys):,})" for tag, keys in sorted(self.tags.items())))
 
     @property
     def details(self) -> list[str]:
@@ -113,8 +142,10 @@ class Plan:
             "Removed learned cards, whose progress is deleted": self.removed,
             "Merged learned cards, of which the longer interval is kept": self.merged,
             "Learned cards with a new NoteID": self.changed_matches,
+            "Transferred tags": [f"{tag}: {cards(len(keys))}" for tag, keys in sorted(self.tags.items())],
+            "Removed cards with tags": self.removed_tags,
         }
-        return [line for title, cards in lists.items() for line in (f"{title}: {len(cards)}", *cards)]
+        return [line for title, entries in lists.items() for line in (f"{title}: {len(entries)}", *entries)]
 
 
 def notetype_problems(records: list[Record], root: str) -> list[str]:
@@ -147,7 +178,28 @@ def keep_best_progress(learned: dict[str, Record], matches: dict[str, str]) -> t
     return best_matches, merged
 
 
-def plan_migration(apkg_path: str, deck_root: str, match: Matcher) -> Plan:
+def assign_tags(
+    old_records: list[Record], new: dict[str, Record], match: Matcher, package_tags: re.Pattern[str]
+) -> tuple[dict[str, set[str]], list[str]]:
+    """Return the new cards for each tag of the user, and the cards with such tags that the new package does not contain."""
+    tagged = [
+        (record, own_tags)
+        for record in old_records
+        if (own_tags := sorted(tag for tag in record.tags if not package_tags.match(tag)))
+    ]
+    matches = match({record.key: record for record, _ in tagged}, new)
+    tags: dict[str, set[str]] = defaultdict(set)
+    removed: list[str] = []
+    for record, own_tags in tagged:
+        if record.key in matches:
+            for tag in own_tags:
+                tags[tag].add(matches[record.key])
+        else:
+            removed.append(f"{record}: {', '.join(own_tags)}")
+    return dict(tags), sorted(removed)
+
+
+def plan_migration(apkg_path: str, deck_root: str, match: Matcher, package_tags: re.Pattern[str]) -> Plan:
     old_records = read_deck(deck_root)
     new_records = read_package(apkg_path)
     problems: list[str] = []
@@ -174,7 +226,8 @@ def plan_migration(apkg_path: str, deck_root: str, match: Matcher) -> Plan:
     matches = match(learned, new)
     removed = sorted(str(learned[key]) for key in learned.keys() - matches.keys())
     best_matches, merged = keep_best_progress(learned, matches)
-    return Plan(old_records, learned, new, best_matches, removed, merged, problems)
+    tags, removed_tags = assign_tags(old_records, new, match, package_tags)
+    return Plan(old_records, learned, new, best_matches, removed, merged, tags, removed_tags, problems)
 
 
 def replace_deck(apkg_path: str, deck_root: str, plan: Plan) -> dict[str, Record]:
@@ -199,6 +252,10 @@ def verify(plan: Plan, deck_root: str, preset_id: int, reviews: dict[str, list[S
         return problems
 
     old_key_by_new = {new: old for old, new in plan.matches.items()}
+    expected_tags = {key: set(record.tags) for key, record in plan.new.items()}
+    for tag, keys in plan.tags.items():
+        for key in keys:
+            expected_tags[key].add(tag)
     for key, record in final.items():
         old_key = old_key_by_new.get(key)
         if old_key is None:
@@ -208,6 +265,9 @@ def verify(plan: Plan, deck_root: str, preset_id: int, reviews: dict[str, list[S
             problems.append(f"The schedule differs: {record}")
         elif read_reviews(record.card["id"]) != reviews[old_key]:
             problems.append(f"The review history differs: {record}")
+        # Anki writes a tag the same way everywhere, even if the notes had it in upper and lower case.
+        if set(map(str.casefold, record.tags)) != set(map(str.casefold, expected_tags[key])):
+            problems.append(f"The tags differ: {record}")
         if record.notetype_name.endswith("+"):
             problems.append(f"The note type was renamed during the import: {record.notetype_name}")
 
@@ -222,17 +282,21 @@ def verify(plan: Plan, deck_root: str, preset_id: int, reviews: dict[str, list[S
 
 
 class DeckMigration:
-    """A migration that only differs from others in how it assigns the old notes to the new ones."""
+    """A migration that only differs from others in how it reads the old notes and assigns them to the new ones.
 
-    def __init__(self, *, name: str, description: str, match: Matcher) -> None:
+    All tags that do not match package_tags come from the user or from Anki.
+    """
+
+    def __init__(self, *, name: str, description: str, match: Matcher, package_tags: re.Pattern[str]) -> None:
         self.name = name
         self.description = description
         self.match = match
+        self.package_tags = package_tags
 
     def check(self, *, apkg_path: str, deck_root: str, preset_name: str) -> StepReport:
         try:
             preset_id_by_name(preset_name)
-            plan = plan_migration(apkg_path, deck_root, self.match)
+            plan = plan_migration(apkg_path, deck_root, self.match, self.package_tags)
         except MigrationError as error:
             return StepReport(success=False, text=str(error), items=[ReportItem("error", str(error))])
 
@@ -252,7 +316,7 @@ class DeckMigration:
         savepoint = False
         try:
             preset_id = preset_id_by_name(preset_name)
-            plan = plan_migration(apkg_path, deck_root, self.match)
+            plan = plan_migration(apkg_path, deck_root, self.match, self.package_tags)
             if plan.problems:
                 raise MigrationError("The update is not possible:\n" + "\n".join(plan.problems))
             reviews = {key: read_reviews(plan.learned[key].card["id"]) for key in plan.matches}
@@ -268,6 +332,8 @@ class DeckMigration:
                 card_id = imported[new_key].card["id"]
                 write_schedule(card_id, schedule_of(plan.learned[old_key]))
                 write_reviews(card_id, reviews[old_key])
+            for tag, keys in plan.tags.items():
+                add_tag(tag, (imported[key].card["nid"] for key in keys))
             set_preset(PACKAGE_ROOT, preset_id)
             if deck_root != PACKAGE_ROOT:
                 collection().decks.rename(deck_id_by_name(PACKAGE_ROOT), deck_root)
@@ -291,9 +357,13 @@ class DeckMigration:
             f"Problems: {len(problems)}",
             *problems,
         ]
-        item = (
-            ReportItem("error", "The updated deck is not complete", details=examples(problems))
-            if problems
-            else ReportItem("ok", f"The progress of {learned_cards(len(plan.matches))} was transferred and verified")
-        )
-        return StepReport(success=not problems, text="\n".join(lines), items=[item])
+        if problems:
+            items = [ReportItem("error", "The updated deck is not complete", details=examples(problems))]
+        else:
+            items = [
+                ReportItem("ok", f"The progress of {learned_cards(len(plan.matches))} was transferred and verified")
+            ]
+            if plan.tags:
+                title = f"Your tags on {cards(plan.tagged_count)} were transferred and verified"
+                items.append(ReportItem("ok", title, plan.tag_summary))
+        return StepReport(success=not problems, text="\n".join(lines), items=items)

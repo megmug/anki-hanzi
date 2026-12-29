@@ -1,6 +1,6 @@
 # Updater
 
-This stateless Anki add-on replaces a Hanzi deck by a newer package and keeps the learning progress.
+This stateless Anki add-on replaces a Hanzi deck by a newer package and keeps the learning progress and the user's tags.
 The build packages this directory and adds `build_info.json` with all previous builds and releases.
 The add-on therefore knows all builds up to its own, and recognizes a newer release by its unknown BuildID.
 

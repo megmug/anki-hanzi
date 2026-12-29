@@ -57,6 +57,7 @@ class Record:
     notetype_id: int
     notetype_name: str
     deck_name: str
+    tags: frozenset[str]
     card: dict[str, Any]
     review_count: int
 
@@ -84,8 +85,8 @@ def read_records(
 ) -> list[Record]:
     records: list[Record] = []
     columns = ", ".join(f"cards.{column}" for column in CARD_COLUMNS)
-    for *card_values, notetype_id, field_text, review_count in query(
-        f"select {columns}, notes.mid, notes.flds, (select count(*) from revlog where cid = cards.id) "
+    for *card_values, notetype_id, field_text, tags, review_count in query(
+        f"select {columns}, notes.mid, notes.flds, notes.tags, (select count(*) from revlog where cid = cards.id) "
         f"from cards left join notes on notes.id = cards.nid where {condition} order by cards.id"
     ):
         card = dict(zip(CARD_COLUMNS, card_values))
@@ -107,6 +108,7 @@ def read_records(
                 notetype_id=int(notetype_id),
                 notetype_name=notetype["name"],
                 deck_name=deck_names.get(DeckId(card["did"]), str(card["did"])),
+                tags=frozenset(tags.split()),
                 card=card,
                 review_count=int(review_count),
             )

@@ -40,7 +40,7 @@ To start, either choose a recent release and download the deck from GitHub Relea
 ## Updating
 
 Importing a newer package over your deck would leave outdated cards behind and add changed ones a second time.
-Therefore, each release comes with an Anki add-on, the updater, which replaces your deck and keeps your learning progress.
+Therefore, each release comes with an Anki add-on, the updater, which replaces your deck and keeps your learning progress and tags.
 
 The add-on needs Anki on a computer, because phones and tablets do not support add-ons.
 
@@ -50,15 +50,16 @@ The add-on needs Anki on a computer, because phones and tablets do not support a
    If there is a newer version of the add-on, it installs that one first.
    Restart Anki then, and start the update again.
 3. Read what is new, and download the deck.
-   The add-on then shows what happens to your learning progress.
+   The add-on then shows what happens to your learning progress and tags.
 4. Confirm the update.
    Nothing changes before that, and Anki creates a backup first.
 5. Sync again.
    Anki asks for a full sync, so upload the collection from the computer, and download it on your other devices.
 
 The updater transfers the schedule and reviews of every learned card, and suspends all others.
+It also keeps all tags outside of `hanzi::`, including Anki's `marked` and `leech`, but not your changes to the text of cards.
 If two learned cards became one, it keeps the longer interval.
-If a learned card is no longer in the deck, its progress is lost, so the add-on lists these cards before you confirm.
+If a learned or tagged card is no longer in the deck, its progress and tags are lost, so the add-on lists these cards before you confirm.
 At the end, the updater checks that everything was transferred, and that your other decks are unchanged.
 
 ## Build

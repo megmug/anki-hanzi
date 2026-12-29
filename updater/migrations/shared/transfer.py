@@ -1,4 +1,4 @@
-"""Replace a deck and write the learning progress to its new cards.
+"""Replace a deck and write the learning progress and tags to its new cards.
 
 Used by: from_0c27e4d, to_0c27e4d
 """
@@ -11,6 +11,7 @@ from typing import Any
 
 from anki.decks import DeckConfigId, DeckId
 from anki.models import NotetypeId
+from anki.notes import NoteId
 
 from .records import MigrationError, Record, collection, database, deck_ids_under, id_list
 
@@ -81,6 +82,10 @@ def write_reviews(card_id: int, reviews: list[Sequence[Any]]) -> None:
             card_id,
             *review,
         )
+
+
+def add_tag(tag: str, note_ids: Iterable[int]) -> None:
+    collection().tags.bulk_add([NoteId(note_id) for note_id in note_ids], tag)
 
 
 def set_preset(root: str, preset_id: DeckConfigId) -> None:
