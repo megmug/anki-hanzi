@@ -22,42 +22,29 @@ function getQuizScoreStorageKey() {
   return "xh-writer-score:" + characters + "::{{text:Pinyin}}";
 }
 
-function renderQuizScoreState(state) {
-  var suggestion = getQuizScoreSuggestion(state);
-  var panel = document.getElementById("xh-score-panel");
-  var isBack = !!document.getElementById("back");
-  var isRevealed = isBack || state.isComplete;
+function countOf(number, noun) {
+  return number + " " + noun + (number === 1 ? "" : "s");
+}
 
-  if (!panel) {
+function renderQuizScoreState(state) {
+  if (!state.isComplete && !document.getElementById("back")) {
     return;
   }
 
-  document.getElementById("xh-score-value").textContent = isRevealed
-    ? state.score + " / 100"
-    : "-- / 100";
-  document.getElementById("xh-score-suggestion").textContent = isRevealed
-    ? suggestion.label
-    : "--";
-  document.getElementById("xh-score-strokes").textContent = isRevealed
-    ? state.correctStrokes +
-      " / " +
-      (state.totalStrokes ? state.totalStrokes : "-")
-    : state.correctStrokes;
-  document.getElementById("xh-score-mistakes").textContent = state.mistakes;
-  document.getElementById("xh-score-assists").textContent = state.assists;
-
-  panel.classList.remove(
-    "xh-score-again",
-    "xh-score-hard",
-    "xh-score-good",
-    "xh-score-easy",
-    "xh-score-redacted",
-  );
-  if (isRevealed) {
-    panel.classList.add(suggestion.className);
-  } else {
-    panel.classList.add("xh-score-redacted");
-  }
+  var suggestion = getQuizScoreSuggestion(state);
+  var texts = {
+    "xh-score-suggestion": suggestion.label,
+    "xh-score-value": state.score + " / 100",
+    "xh-score-strokes": state.isComplete
+      ? ""
+      : state.correctStrokes + " / " + countOf(state.totalStrokes, "stroke"),
+    "xh-score-mistakes": countOf(state.mistakes, "mistake"),
+    "xh-score-assists": countOf(state.assists, "hint"),
+  };
+  Object.keys(texts).forEach(function (id) {
+    document.getElementById(id).textContent = texts[id];
+  });
+  document.getElementById("xh-result").className = suggestion.className;
 }
 
 function saveQuizScoreState(state) {

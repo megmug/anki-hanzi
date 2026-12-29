@@ -10,8 +10,10 @@ The build generates the included files in `data/`, which contain the card settin
 
 Definitions scroll independently beside the practice area on wider screens and below it on phones.
 
-On wider screens, Write cards reserve 60% of the layout for practice, score, and controls; definitions occupy the remaining 40%.
-On phones, definitions, score, and controls sit below the writing area in that order.
+On wider screens, Write cards reserve 60% of the layout for the writing area and controls; definitions occupy the remaining 40%.
+On phones, definitions and controls sit below the writing area in that order.
+Once the word is complete or the card is flipped, a field with the written characters and the score replaces the writing area.
+Its color is that of the suggested answer button.
 Write cards show the Pinyin only above the definitions, or on its own if the configuration hides the definitions.
 
 The entire Write card surface is `tappable`, opting out of AnkiMobile's tap-to-answer gestures.
@@ -22,14 +24,14 @@ Rotating the device resizes the writing area without starting again.
 ## Scripts
 
 `scripts/card_lifecycle.js` owns each card's global listeners and delayed callbacks, disposing them when Anki replaces the card or leaves the reviewer.
-The Writer adapter in `scripts/write/managed_writer.js` also releases quizzes and animations when practice writers or thumbnails are replaced.
+The Writer adapter in `scripts/write/managed_writer.js` also releases quizzes and animations when the practice writers are replaced.
 It adapts private hooks of the pinned Hanzi Writer 3.7.3, which has no public disposal API; recheck these hooks on library upgrades.
 
 ## Height
 
 On AnkiMobile, card height subtracts the native reviewer toolbar insets from the full viewport.
 It follows orientation and inset changes through CSS, independently of scroll position.
-On small viewports the Writer's practice and definitions panes can scroll independently, leaving the score and controls visible.
+On small viewports the Writer's practice and definitions panes can scroll independently, leaving the controls visible.
 
 Without native insets, card height uses the visual viewport and the reviewer's top offset.
 On display, resize, and return from the background, five extra measurements over two seconds catch delayed webview layout changes.

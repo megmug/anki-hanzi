@@ -11,37 +11,36 @@ function showStrokeOrderOnTap(element, writer) {
   });
 }
 
-function generateHanziOnFinishQuiz(style = "none", finish = false) {
-  var drawGrid = document.getElementById("onfinish-character-target-div");
-  if (!drawGrid) {
-    return;
-  }
-  disposeWriters(thumbnailWriters);
-  drawGrid.innerHTML = "";
-  var size = finish ? 72 : 32;
+// The written characters appear above the writing field one by one, and larger in the result.
+// The stylesheet scales them, so they are drawn only once and at any size.
+function drawWrittenCharacters(display) {
+  var size = 100;
+  var container = document.getElementById("onfinish-character-target-div");
+  var columns =
+    characters.length > 4
+      ? Math.ceil(characters.length / 2)
+      : characters.length;
+  container.style.setProperty("--columns", columns);
+  container.style.setProperty("--rows", Math.ceil(characters.length / columns));
 
   for (var i = 0; i < characters.length; i++) {
-    var hanzi = characters[i];
     var span = document.createElement("span");
     span.innerHTML = grid_data;
-    span.children[0].id = "onfinish-grid-background-target" + i;
-    span.style.display = style;
-    drawGrid.appendChild(span);
+    span.style.display = display;
+    var svg = span.children[0];
+    svg.id = "onfinish-grid-background-target" + i;
+    svg.setAttribute("viewBox", "0 0 " + size + " " + size);
+    container.appendChild(span);
     setStrokeColor(i);
-    var writer = createCardWriter(
-      "onfinish-grid-background-target" + i,
-      hanzi,
-      {
-        width: size,
-        height: size,
-        padding: 5,
-        strokeColor: stroke_color,
-        outlineColor: outline_color,
-        delayBetweenStrokes: 200,
-        charDataLoader: bundleCharDataLoader,
-      },
-    );
-    thumbnailWriters.push(writer);
+    var writer = createCardWriter(svg.id, characters[i], {
+      width: size,
+      height: size,
+      padding: 7,
+      strokeColor: stroke_color,
+      outlineColor: outline_color,
+      delayBetweenStrokes: 200,
+      charDataLoader: bundleCharDataLoader,
+    });
     showStrokeOrderOnTap(span, writer);
   }
 }

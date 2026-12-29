@@ -15,9 +15,19 @@
       <div class="study-workspace">
         <div class="card-prompt">
           <div id="char_pinyin">{{Pinyin}}</div>
-          <div id="char_sim" class="char-card">{{Simplified}}</div>
         </div>
-        <div id="onfinish-character-target-div" class="tappable"></div>
+        <div id="xh-result">
+          <div id="onfinish-character-target-div" class="tappable"></div>
+          <div id="xh-score-panel" aria-live="polite">
+            <span id="xh-score-suggestion"></span>
+            <span id="xh-score-value"></span>
+            <div class="xh-score-details">
+              <div id="xh-score-strokes"></div>
+              <div id="xh-score-mistakes"></div>
+              <div id="xh-score-assists"></div>
+            </div>
+          </div>
+        </div>
         <div id="xh-writer-practice-wrap">
           <div class="writer-canvas-space">
             <div id="character-target-div" class="tappable"></div>
@@ -39,28 +49,6 @@
         aria-label="Definitions"
       >
         {{Meaning}}
-      </div>
-      <div id="xh-score-panel" class="xh-score-redacted" aria-live="polite">
-        <div class="xh-score-main">
-          <span class="xh-score-label">Score</span>
-          <span id="xh-score-value">Hidden</span>
-        </div>
-        <div class="xh-score-row">
-          <span class="xh-score-label">Suggestion</span>
-          <span id="xh-score-suggestion">--</span>
-        </div>
-        <div class="xh-score-row">
-          <span class="xh-score-label">Completed</span>
-          <span id="xh-score-strokes">0</span>
-        </div>
-        <div class="xh-score-row">
-          <span class="xh-score-label">Mistakes</span>
-          <span id="xh-score-mistakes">0</span>
-        </div>
-        <div class="xh-score-row">
-          <span class="xh-score-label">Assists</span>
-          <span id="xh-score-assists">0</span>
-        </div>
       </div>
       <div class="card-tools tappable">
         <button

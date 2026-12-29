@@ -50,4 +50,3 @@ function disposeWriters(writers) {
 }
 
 var practiceWriters = [];
-var thumbnailWriters = [];

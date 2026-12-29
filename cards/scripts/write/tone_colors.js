@@ -20,7 +20,6 @@ var characterTones = Array.from(coloredWord.childNodes).flatMap(
 );
 
 function applyToneColors() {
-  document.getElementById("char_sim").innerHTML = coloredWord.innerHTML.trim();
   document.getElementById("char_pinyin").innerHTML = Array.from(
     document.querySelectorAll("#char_meaning > .pinYinWrapper"),
     function (reading) {

@@ -151,15 +151,17 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 .hanzi-write .writer-layout {
-  grid-template-areas: "practice" "score" "tools";
-  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-areas: "practice" "tools";
+  grid-template-rows: minmax(0, 1fr) auto;
   row-gap: 12px;
 }
 .has-meaning.hanzi-write .writer-layout {
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  grid-template-areas: "practice definitions" "score definitions" "tools definitions";
+  grid-template-areas: "practice definitions" "tools definitions";
 }
 .hanzi-write .study-workspace {
+  /* The size of the result depends on this one. */
+  container-type: size;
   grid-area: practice;
   justify-content: flex-start;
   justify-content: safe center;
@@ -169,11 +171,10 @@
 .hanzi-write .meaning-card {
   grid-area: definitions;
 }
-.hanzi-write #xh-score-panel {
-  grid-area: score;
-}
 .hanzi-write .card-tools {
   grid-area: tools;
+  /* Keep the layout after the hint button disappears. */
+  min-height: 64px;
 }
 .hanzi-write .card-prompt {
   display: contents;
@@ -392,76 +393,90 @@
 }
 #onfinish-character-target-div {
   display: flex;
-  flex: 0 0 auto;
   gap: 6px;
-  align-items: center;
-  justify-content: flex-start;
   max-width: 100%;
   overflow-x: auto;
-  min-height: 0;
-}
-#onfinish-character-target-div:empty {
-  display: none;
-}
-#onfinish-character-target-div > span {
-  flex: 0 0 auto;
 }
 #onfinish-character-target-div svg {
   display: block;
+  width: 32px;
+  height: 32px;
   cursor: pointer;
 }
-.writer-complete .writer-canvas-space,
-#back .writer-canvas-space {
+#xh-score-panel {
   display: none;
 }
-.writer-complete #xh-writer-practice-wrap,
-#back #xh-writer-practice-wrap {
-  flex: 0 0 auto;
-  min-height: 0;
-}
 
-#xh-score-panel {
-  --xh-score-accent: var(--text2);
-  display: grid;
+.writer-complete #xh-writer-practice-wrap {
+  display: none;
+}
+.writer-complete #xh-result {
+  --result-panel-height: 62px;
+  --result-border: 3px;
+  box-sizing: border-box;
   flex: 0 0 auto;
-  grid-template-columns: repeat(5, auto);
-  align-items: flex-start;
-  gap: 8px;
+  min-width: min(400px, 100%);
+  overflow: hidden;
+  border: var(--result-border) solid var(--result-color, var(--surface4));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--result-color) 13%, transparent);
+}
+.writer-complete #onfinish-character-target-div {
+  /* In very low windows, the characters keep a readable size, and the field scrolls. */
+  --character-size: max(
+    60px,
+    min(
+      340px,
+      560px / var(--columns),
+      (100cqw - 2 * var(--result-border)) / var(--columns),
+      (100cqh - var(--result-panel-height) - 2 * var(--result-border)) /
+        var(--rows)
+    )
+  );
+  display: grid;
+  grid-template-columns: repeat(var(--columns), var(--character-size));
+  justify-content: center;
+  gap: 0;
+}
+.writer-complete #onfinish-character-target-div svg {
   width: 100%;
-  border-top: 1px solid var(--surface4);
-  padding-top: 10px;
-  font-size: 13px;
+  height: auto;
+  aspect-ratio: 1;
+  border: 0;
+  background: none;
 }
-.xh-score-main,
-.xh-score-row {
+.xh-score-again {
+  --result-color: var(--tone-1);
+}
+.xh-score-hard {
+  --result-color: var(--tone-2);
+}
+.xh-score-good {
+  --result-color: var(--tone-3);
+}
+.xh-score-easy {
+  --result-color: var(--tone-4);
+}
+[class^="xh-score-"] > #xh-score-panel {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  height: var(--result-panel-height);
+  padding: 0 16px;
+  border-top: var(--result-border) solid var(--result-color);
+  background: color-mix(in srgb, var(--result-color) 18%, transparent);
 }
-.xh-score-label,
-.xh-score-main,
-.xh-score-row {
-  overflow-wrap: anywhere;
-}
-.xh-score-label {
-  color: var(--text2);
-}
-#xh-score-value,
-#xh-score-suggestion {
-  color: var(--xh-score-accent);
+#xh-score-suggestion,
+#xh-score-value {
+  font-size: 22px;
   font-weight: 700;
 }
-#xh-score-panel.xh-score-again {
-  --xh-score-accent: var(--tone-1);
-}
-#xh-score-panel.xh-score-hard {
-  --xh-score-accent: var(--tone-2);
-}
-#xh-score-panel.xh-score-good {
-  --xh-score-accent: var(--tone-3);
-}
-#xh-score-panel.xh-score-easy {
-  --xh-score-accent: var(--tone-4);
+.xh-score-details {
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: right;
 }
 
 .more-info-sidebar {
@@ -536,8 +551,8 @@
   }
   .has-meaning.hanzi-write .writer-layout {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "practice" "definitions" "score" "tools";
-    grid-template-rows: minmax(0, 1fr) minmax(0, 0.4fr) auto auto;
+    grid-template-areas: "practice" "definitions" "tools";
+    grid-template-rows: minmax(0, 1fr) minmax(0, 0.65fr) auto;
   }
   .study-workspace,
   #xh-writer-practice-wrap {
@@ -553,17 +568,6 @@
   .meaning-card {
     padding: 12px 14px;
     font-size: 18px;
-  }
-  #xh-score-panel {
-    gap: 4px;
-    padding-top: 6px;
-    font-size: 12px;
-  }
-}
-
-@media (max-width: 380px) {
-  #xh-score-panel {
-    font-size: 11px;
   }
 }
 

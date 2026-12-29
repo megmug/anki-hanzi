@@ -1,12 +1,12 @@
 function doPractice() {
   disposeWriters(practiceWriters);
   if (document.getElementById("back")) {
+    drawWrittenCharacters("block");
+    showResult();
     restoreQuizScoreDisplay();
-    generateHanziOnFinishQuiz("unset", true);
     return;
-  } else {
-    generateHanziOnFinishQuiz("none");
   }
+  drawWrittenCharacters("none");
 
   document.getElementById("ch_load_status").innerHTML = "&#8226;";
   document.getElementById("ch_load_status").style.marginBottom = "0px";
@@ -131,8 +131,8 @@ function doPractice() {
     var len = characterElements.length;
     for (var i = 0; i < len; i++) {
       var style = characterElements[i].style.display;
-      if (style === "none" || style === "") {
-        characterElements[i].style.display = "unset";
+      if (style === "none") {
+        characterElements[i].style.display = "block";
         break;
       }
     }
@@ -156,6 +156,11 @@ function showNextHanzi() {
   }
 }
 
+// The field for the result replaces the one for writing.
+function showResult() {
+  document.querySelector(".hanzi-card").classList.add("writer-complete");
+}
+
 function onFinishQuiz(i, len) {
   if (i != len - 1) {
     return;
@@ -163,15 +168,12 @@ function onFinishQuiz(i, len) {
 
   disposeWriters(practiceWriters);
   document.querySelector("#character-target-div").innerHTML = "";
-  document.getElementById("ch_load_status").style.display = "none";
-  generateHanziOnFinishQuiz("unset", true);
+  showResult();
   if (window.xhActiveQuizScore) {
     window.xhActiveQuizScore.markComplete();
   }
-  document.querySelector(".hanzi-card").classList.add("writer-complete");
 
   showHide("#btnHintStroke", false);
-  showHide("#char_sim", true, "block");
   if (WRITE_SETTINGS.show_pinyin) {
     showHide(".pinYinWrapper", true);
   }
