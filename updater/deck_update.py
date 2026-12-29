@@ -48,6 +48,7 @@ from .route import Route, Step, build_info, plan_route
 
 T = TypeVar("T")
 Button = tuple[str, Callable[[], Any]]
+MAX_OPEN_DETAILS = 5
 SYMBOLS = {"ok": ("✓", "#2e9e5b"), "warn": ("!", "#d08700"), "error": ("✕", "#d9453d"), "info": ("•", "gray")}
 
 
@@ -129,11 +130,13 @@ def _item_widget(item: ReportItem) -> QWidget:
             lines.append(f'<span style="color: gray">{html.escape(item.detail)}</span>')
         if item.details:
             lines.append(f'<a href="{"hide" if link == "show" else "show"}">{"Hide" if link == "show" else "Show"}</a>')
-        details = "".join(f"<li>{html.escape(detail)}</li>" for detail in item.details) if link == "show" else ""
-        text.setText("<br>".join(lines) + (f"<ul>{details}</ul>" if details else ""))
+        details = [html.escape(detail).replace("\n", "<br>") for detail in item.details] if link == "show" else []
+        entries = "".join(f"<li>{detail}</li>" for detail in details)
+        text.setText("<br>".join(lines) + (f"<ul>{entries}</ul>" if entries else ""))
 
     text.linkActivated.connect(show)
-    show("hide")
+    # The details of errors are technical.
+    show("hide" if item.status == "error" or len(item.details) > MAX_OPEN_DETAILS else "show")
     return widget
 
 
@@ -416,8 +419,8 @@ class UpdateDeckWindow(QDialog):
                 right=[("Close", self.reject)],
             )
             return
-        # The user already confirmed the first step, so only ask again if progress is lost.
-        if self._applied_steps and all(item.status == "ok" for item in report.items):
+        # The user already confirmed the first step, so only ask again if something is lost.
+        if self._applied_steps and all(item.status != "warn" for item in report.items):
             self._apply(digest)
             return
         items = [*report.items, *self._finished_steps()]

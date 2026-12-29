@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from ..interface import ReportItem, StepReport
+from .definitions import changed_definitions
 from .records import (
     KINDS,
     MigrationError,
@@ -61,6 +62,11 @@ def learned_cards(count: int) -> str:
     return cards(count, "learned ")
 
 
+def definitions_item(changes: list[str]) -> ReportItem:
+    words = f"{len(changes):,} learned word{'' if len(changes) == 1 else 's'}"
+    return ReportItem("info", f"Changed definitions: {words}", details=changes)
+
+
 def kind_counts(records: list[Record]) -> str:
     counts = Counter(record.kind for record in records)
     return ", ".join(f"{counts[kind]} {kind}" for kind in KINDS)
@@ -87,6 +93,8 @@ class Plan:
     tags: dict[str, set[str]]
     # Cards with such tags that the new package does not contain.
     removed_tags: list[str]
+    # The old and new definitions of the learned words for which they differ.
+    changed_definitions: list[str]
     problems: list[str]
 
     @property
@@ -125,6 +133,8 @@ class Plan:
                     examples(self.removed_tags),
                 )
             )
+        if self.changed_definitions:
+            items.append(definitions_item(self.changed_definitions))
         return items
 
     @property
@@ -144,6 +154,7 @@ class Plan:
             "Learned cards with a new NoteID": self.changed_matches,
             "Transferred tags": [f"{tag}: {cards(len(keys))}" for tag, keys in sorted(self.tags.items())],
             "Removed cards with tags": self.removed_tags,
+            "Learned words with changed definitions": self.changed_definitions,
         }
         return [line for title, entries in lists.items() for line in (f"{title}: {len(entries)}", *entries)]
 
@@ -227,7 +238,8 @@ def plan_migration(apkg_path: str, deck_root: str, match: Matcher, package_tags:
     removed = sorted(str(learned[key]) for key in learned.keys() - matches.keys())
     best_matches, merged = keep_best_progress(learned, matches)
     tags, removed_tags = assign_tags(old_records, new, match, package_tags)
-    return Plan(old_records, learned, new, best_matches, removed, merged, tags, removed_tags, problems)
+    definitions = changed_definitions((learned[old_key], new[new_key]) for old_key, new_key in best_matches.items())
+    return Plan(old_records, learned, new, best_matches, removed, merged, tags, removed_tags, definitions, problems)
 
 
 def replace_deck(apkg_path: str, deck_root: str, plan: Plan) -> dict[str, Record]:
@@ -366,4 +378,6 @@ class DeckMigration:
             if plan.tags:
                 title = f"Your tags on {cards(plan.tagged_count)} were transferred and verified"
                 items.append(ReportItem("ok", title, plan.tag_summary))
+            if plan.changed_definitions:
+                items.append(definitions_item(plan.changed_definitions))
         return StepReport(success=not problems, text="\n".join(lines), items=items)

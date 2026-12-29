@@ -48,7 +48,7 @@ The add-on needs Anki on a computer, because phones and tablets do not support a
    If there is a newer version of the add-on, it installs that one first.
    Restart Anki then, and start the update again.
 3. Read what is new, and download the deck.
-   The add-on then shows what happens to your learning progress and tags.
+   The add-on then shows what happens to your learning progress and tags, and how the definitions of your learned words change.
 4. Confirm the update.
    Nothing changes before that, and Anki creates a backup first.
 5. Sync again.

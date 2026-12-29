@@ -53,6 +53,7 @@ class Record:
     kind: str
     simplified: str
     pinyin: str
+    meaning: str
     build_id: str
     notetype_id: int
     notetype_name: str
@@ -104,6 +105,7 @@ def read_records(
                 kind=notetype_match["kind"],
                 simplified=fields["Simplified"],
                 pinyin=fields["Pinyin"],
+                meaning=fields["Meaning"],
                 build_id=fields["BuildID"],
                 notetype_id=int(notetype_id),
                 notetype_name=notetype["name"],
