@@ -1,0 +1,32 @@
+{
+  "anki": {
+    "version": "26.11",
+    "url": "https://files.pythonhosted.org/packages/cp310/a/anki/anki-26.11-cp310-abi3-manylinux_2_35_x86_64.whl",
+    "hash": "sha256-gV7J44/n7ly5qcbOkavmIq1PcTpSiiykh5hqtkuDx5g="
+  },
+  "aqt": {
+    "version": "26.11",
+    "url": "https://files.pythonhosted.org/packages/py3/a/aqt/aqt-26.11-py3-none-any.whl",
+    "hash": "sha256-mXntLAppPdTTFh0fHfsLW9XnIM4/BRSQRlXIO4+D4+k="
+  },
+  "hanzi-writer": {
+    "version": "3.7.3",
+    "url": "https://registry.npmjs.org/hanzi-writer/-/hanzi-writer-3.7.3.tgz",
+    "hash": "sha256-mPHLvGtMArva8cW1n77giUYUKOgJfYnYomVRMXdKBU4="
+  },
+  "hanzi-writer-data": {
+    "version": "2.0.1",
+    "url": "https://registry.npmjs.org/hanzi-writer-data/-/hanzi-writer-data-2.0.1.tgz",
+    "hash": "sha256-cqk5ztuDQJ2Krma7j1qRvB1iiXtEWHObhbnJvIKt4ek="
+  },
+  "material-symbols": {
+    "version": "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7",
+    "url": "https://raw.githubusercontent.com/google/material-design-icons/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/variablefont/MaterialSymbolsOutlined%5BFILL%2CGRAD%2Copsz%2Cwght%5D.woff2",
+    "hash": "sha256-OuCFE6BjlrAljPHRoQkcLTNpd1GPt1XqW0oTqs29xu8="
+  },
+  "pyqt6": {
+    "version": "6.12.2",
+    "url": "https://files.pythonhosted.org/packages/cp310/p/pyqt6/pyqt6-6.12.2-cp310-abi3-manylinux_2_34_x86_64.whl",
+    "hash": "sha256-7l8pWthpOSjZLfDTFNDgXF3abCWBcd7iDLmkwhCA6+g="
+  }
+}

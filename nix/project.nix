@@ -16,31 +16,28 @@ let
     ];
   pythonEnv = pythonBase.withPackages buildDependencies;
 
+  # The versions of all downloads, which utilities/update_dependency.py updates.
+  sources = pkgs.lib.importJSON ./sources.json;
+
   # Pyright reads Anki's functions and types from these packages to check the updater. Nothing runs them, so the
   # platform does not matter.
-  ankiVersion = "26.11";
-  ankiWheels = map pkgs.fetchzip [
-    {
-      url = "https://files.pythonhosted.org/packages/cp310/a/anki/anki-${ankiVersion}-cp310-abi3-manylinux_2_35_x86_64.whl";
-      hash = "sha256-gV7J44/n7ly5qcbOkavmIq1PcTpSiiykh5hqtkuDx5g=";
-      extension = "zip";
-      stripRoot = false;
-    }
-    {
-      url = "https://files.pythonhosted.org/packages/py3/a/aqt/aqt-${ankiVersion}-py3-none-any.whl";
-      hash = "sha256-mXntLAppPdTTFh0fHfsLW9XnIM4/BRSQRlXIO4+D4+k=";
-      extension = "zip";
-      stripRoot = false;
-    }
-    {
-      url = "https://files.pythonhosted.org/packages/cp310/p/pyqt6/pyqt6-6.12.2-cp310-abi3-manylinux_2_34_x86_64.whl";
-      hash = "sha256-7l8pWthpOSjZLfDTFNDgXF3abCWBcd7iDLmkwhCA6+g=";
-      extension = "zip";
-      stripRoot = false;
-    }
-  ];
+  ankiWheels =
+    map
+      (
+        source:
+        pkgs.fetchzip {
+          inherit (source) url hash;
+          extension = "zip";
+          stripRoot = false;
+        }
+      )
+      [
+        sources.anki
+        sources.aqt
+        sources.pyqt6
+      ];
   ankiTypes = pythonBase.pkgs.toPythonModule (
-    pkgs.runCommandLocal "anki-types-${ankiVersion}" { } ''
+    pkgs.runCommandLocal "anki-types-${sources.anki.version}" { } ''
       mkdir -p "$out/${pythonBase.sitePackages}"
       for wheel in ${toString ankiWheels}; do
         ln -s "$wheel"/* "$out/${pythonBase.sitePackages}/"
@@ -48,21 +45,11 @@ let
     ''
   );
 
-  hanziWriter = pkgs.fetchzip {
-    url = "https://registry.npmjs.org/hanzi-writer/-/hanzi-writer-3.7.3.tgz";
-    hash = "sha256-mPHLvGtMArva8cW1n77giUYUKOgJfYnYomVRMXdKBU4=";
-  };
-
-  hanziWriterData = pkgs.fetchzip {
-    url = "https://registry.npmjs.org/hanzi-writer-data/-/hanzi-writer-data-2.0.1.tgz";
-    hash = "sha256-cqk5ztuDQJ2Krma7j1qRvB1iiXtEWHObhbnJvIKt4ek=";
-  };
-
-  materialSymbolsRev = "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7";
+  hanziWriter = pkgs.fetchzip { inherit (sources.hanzi-writer) url hash; };
+  hanziWriterData = pkgs.fetchzip { inherit (sources.hanzi-writer-data) url hash; };
   materialSymbolsOutlinedFont = pkgs.fetchurl {
     name = "MaterialSymbolsOutlined.woff2";
-    url = "https://raw.githubusercontent.com/google/material-design-icons/${materialSymbolsRev}/variablefont/MaterialSymbolsOutlined%5BFILL%2CGRAD%2Copsz%2Cwght%5D.woff2";
-    sha256 = "1vy6pp6sl4sabgm5bdwga5vnjcrd3h4s3lgiihjv15k3l09qbq1s";
+    inherit (sources.material-symbols) url hash;
   };
 
   gitMetadataSource = pkgs.lib.cleanSourceWith {

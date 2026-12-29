@@ -92,9 +92,9 @@ Use a full Git checkout with its tags, not a shallow clone or source archive, an
 - `generator/`: Python program that builds the deck.
 - `updater/`: Anki add-on that updates existing decks.
 - `deck_inputs/`: dictionary, word lists, and the configuration of the deck.
-- `utilities/`: `diff_apkg.py` compares two APKG files, and `update_cc_cedict_snapshot.py` updates the dictionary.
-- `flake.nix` and `nix/project.nix`: the build and the development environment, with fixed versions of everything they download.
-- `.github/workflows/`: builds every push and publishes releases.
+- `utilities/`: `diff_apkg.py` compares two APKG files, and `update_dependency.py` updates a dependency.
+- `flake.nix` and `nix/`: the build and the development environment, with fixed versions of everything they download.
+- `.github/workflows/`: builds every push, publishes releases, and updates the dependencies.
 - `licenses/`: license texts that must accompany the deck.
 - `docs/`: images for this README.
 
@@ -110,16 +110,29 @@ To run the same checks without a commit, use:
 nix develop --command sh -c "treefmt; ruff check; pyright"
 ```
 
-### Updating the Dictionary
+### Updating Dependencies
 
-The build uses the CC-CEDICT snapshot in `deck_inputs/`.
-To replace it with the latest version, run:
+Every week, GitHub rebuilds the branch `auto-updates` from `main`, with one commit for each dependency that has a new version.
+These are CC-CEDICT, the word lists, Hanzi Writer, its stroke data, the icon font, the types of Anki, and nixpkgs.
+Each commit has passed the build and all checks, and its message lists what changes in the deck and what to test.
+A failed update is left out, and marks the run of the workflow as failed.
 
+To use the updates, merge the branch:
 ```sh
-nix develop --command python utilities/update_cc_cedict_snapshot.py
+git fetch
+git merge origin/auto-updates
 ```
 
-Then build the deck, and compare it with the previous one before you commit the snapshot.
+Do not commit to this branch, because the next run overwrites it.
+
+You can also update and commit a single dependency yourself:
+```sh
+nix develop --command python -m utilities.update_dependency cc-cedict
+```
+
+If this fails, the update stays in the working tree, so that you can repair it.
+
+The release branch of nixpkgs in `flake.nix` and the major versions of the GitHub Actions need to be updated by hand.
 
 ### Publishing a Release
 

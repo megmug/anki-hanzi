@@ -72,7 +72,7 @@ Licensed under the Arphic Public License, see `licenses/ARPHICPL.TXT`.
 
 ### Google Material Symbols
 
-The card templates bundle `_MaterialSymbolsOutlined.woff2`, fetched at build time from the pinned [google/material-design-icons](https://github.com/google/material-design-icons) revision in `nix/project.nix`.
+The card templates bundle `_MaterialSymbolsOutlined.woff2`, fetched at build time from the pinned [google/material-design-icons](https://github.com/google/material-design-icons) revision in `nix/sources.json`.
 Licensed under the Apache License 2.0, see `licenses/Apache-2.0.txt`.
 
 ### Dictionary Icons

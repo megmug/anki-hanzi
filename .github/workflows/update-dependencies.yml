@@ -1,0 +1,78 @@
+name: Update dependencies
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-dependencies
+
+jobs:
+  # Rebuilds the branch auto-updates from main, with one tested commit for each update.
+  # A failed update is left out, and does not stop the others.
+  update:
+    name: Update dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Install Nix
+        id: nix
+        uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Set the author of the commits
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Update CC-CEDICT
+        if: ${{ !cancelled() }}
+        run: nix develop --command python -m utilities.update_dependency cc-cedict --discard-on-failure
+
+      - name: Update the word lists
+        if: ${{ !cancelled() }}
+        run: nix develop --command python -m utilities.update_dependency word-lists --discard-on-failure
+
+      - name: Update Hanzi Writer
+        if: ${{ !cancelled() }}
+        run: nix develop --command python -m utilities.update_dependency hanzi-writer --discard-on-failure
+
+      - name: Update the stroke data
+        if: ${{ !cancelled() }}
+        run: nix develop --command python -m utilities.update_dependency hanzi-writer-data --discard-on-failure
+
+      - name: Update the icon font
+        if: ${{ !cancelled() }}
+        run: nix develop --command python -m utilities.update_dependency material-symbols --discard-on-failure
+
+      - name: Update the types of Anki
+        if: ${{ !cancelled() }}
+        run: nix develop --command python -m utilities.update_dependency anki --discard-on-failure
+
+      # Last, because it may also reformat the code.
+      - name: Update nixpkgs
+        if: ${{ !cancelled() }}
+        run: nix develop --command python -m utilities.update_dependency nixpkgs --discard-on-failure
+
+      - name: Push the updates
+        if: ${{ !cancelled() && steps.nix.outcome == 'success' }}
+        run: |
+          if git merge-base --is-ancestor origin/main origin/auto-updates && git diff --quiet origin/auto-updates HEAD; then
+            echo "The branch already contains these updates."
+          else
+            git push --force origin HEAD:refs/heads/auto-updates
+          fi
