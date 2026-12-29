@@ -490,6 +490,9 @@
   height: 28px;
   object-fit: contain;
 }
+.more-info-sidebar .material-symbols-outlined {
+  font-size: 28px;
+}
 .more-side-brand {
   padding: 12px 0;
 }
