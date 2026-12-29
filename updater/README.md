@@ -10,7 +10,7 @@ Released commits are known from their Git tags, so fetch the tags before buildin
 `collection_guard.py` compares everything outside the migrated deck before and after each step, including shared note types, orphaned reviews, and all presets.
 
 Pyright checks the add-on with the types of the Anki version in `nix/sources.json`.
-After an Anki update, enter the new version there with its hashes, and run Pyright to find functions that changed.
+Therefore, the weekly update to a new Anki version fails if functions changed that the add-on uses.
 
 ## Migrations
 
