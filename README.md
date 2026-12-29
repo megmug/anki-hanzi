@@ -121,9 +121,12 @@ To use the updates, merge the branch:
 ```sh
 git fetch
 git merge origin/auto-updates
+git submodule update
 ```
 
-Do not commit to this branch, because the next run overwrites it.
+Without the last command, the old word lists stay in the working tree, and your next commit could restore them.
+
+Do not commit to `auto-updates`, because the next run overwrites it.
 
 You can also update and commit a single dependency yourself:
 ```sh
